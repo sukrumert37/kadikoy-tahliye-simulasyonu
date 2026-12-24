@@ -1,3 +1,15 @@
+/* Yazı tipi dosyanın içine gömülür: sayfa internetsiz de aynı görünür. */
+@font-face {
+  font-family: Overpass; font-weight: 100 900; font-display: swap;
+  src: url("@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: Overpass; font-weight: 100 900; font-display: swap;
+  src: url("@fontsource-variable/overpass/files/overpass-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F;
+}
+
 /* Renkler: toplanma alanı tabelası yeşili, Marmara petrolü, beyaz maket. Haritadaki kişi renkleri people.ts içinde. */
 :root {
   color-scheme: light;

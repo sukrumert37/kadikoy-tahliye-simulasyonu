@@ -17,6 +17,13 @@ npm run dev
 testlerini, `npm run test:browser` tarayıcı testlerini çalıştırır (ikincisi için önce derle,
 Playwright kurulu olmalı).
 
+## İnternetsiz kullanım
+
+Harita, kod ve yazı tipi `dist/index.html` içindedir; dosya hiçbir adrese bağlanmaz. Dosyayı
+bilgisayara kopyalayıp açmak yeterlidir. Bir web adresinde yayınlanırsa (`dist/` klasörünün
+tamamı) sayfa ilk açılışta kendini kaydeder, sonraki açılışlarda internet gerekmez ve telefonda
+ana ekrana eklenebilir. `tests/offline.mjs` iki durumu da ağı kapatarak sınar.
+
 ## Nasıl çalışıyor
 
 | Bölüm | İş |
@@ -53,3 +60,4 @@ python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json
 ```
 
 Harita verisi © [OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), ODbL lisansıyla.
+Yazı tipi: Overpass, SIL Open Font License.

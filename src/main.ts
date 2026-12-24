@@ -231,3 +231,10 @@ interface Hot { snapshot(f: () => unknown): void; ready?(f: (d: never) => void):
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 // Giriş yazıları çizildikten sonra kur.
 requestAnimationFrame(() => setTimeout(() => (hot?.ready ? hot.ready((d) => start(d ?? {})) : start(hot?.data ?? {}))));
+
+// Bir web adresinden açıldıysa sonraki açılışlar internetsiz de çalışsın (public/sw.js).
+// Tek dosya olarak bilgisayardan açıldığında ya da başka bir sayfaya gömülüyken gerek yok.
+if (import.meta.env.PROD && location.protocol.startsWith('http') && window === window.top && 'serviceWorker' in navigator) {
+  document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png">');
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* çevrimdışı kopya olmadan da çalışır */ });
+}
