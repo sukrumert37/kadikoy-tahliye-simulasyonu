@@ -1,8 +1,8 @@
 import './style.css';
 import raw from './data/kadikoy.json';
-import { DebrisLayer } from './render/debris';
-import { People } from './render/people';
-import { CityScene } from './render/scene';
+import photo from './data/uydu.jpg';
+import { FlatView } from './render/flat';
+import type { Look, MapView } from './render/view';
 import { nearestEdge } from './sim/graph';
 import { rng } from './sim/random';
 import { arrivalAt, Simulation } from './sim/simulation';
@@ -10,56 +10,85 @@ import type { Debris, MapData } from './sim/types';
 import { EvacuationChart } from './ui/chart';
 import { Crowd } from './ui/crowd';
 import { clock, count, duration, within } from './ui/format';
+import { bagList } from './ui/guide';
 import { Labels } from './ui/labels';
+import { memory } from './ui/memory';
+import { PlanPanel } from './ui/plan';
+import { onPress, type Press } from './ui/pointer';
+import { onResize } from './ui/resize';
 
 const PEOPLE = 1000, SEED = 7, DEBRIS_RADIUS = 15, SNAP = 45;
 const SPEEDS = [10, 30, 60];
 const map = raw as unknown as MapData;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-function start(saved: { debris?: Debris[]; closed?: number[] }): void {
-  const stage = $('map'), canvas = $<HTMLCanvasElement>('view'), tip = $('tip');
-  let sim = new Simulation(map, { count: PEOPLE, seed: SEED });
-  const baseline = sim.forecast();
-  const scene = new CityScene(canvas, map, sim.graph);
-  const people = new People(PEOPLE);
-  const piles = new DebrisLayer();
-  scene.scene.add(people.group, piles.group);
-  const labels = new Labels($('labels'), map, toggleArea);
-  const chart = new EvacuationChart($('chart'));
+type Tab = 'sim' | 'plan' | 'guide';
+const TABS: Tab[] = ['sim', 'plan', 'guide'];
+interface Saved { debris?: Debris[]; closed?: number[]; round?: number; tab?: Tab }
 
+function start(saved: Saved): void {
+  const stage = $('map'), holder = $('view'), tip = $('tip'), hint = $('hint');
+  const sim = new Simulation(map, { count: PEOPLE, seed: SEED });
+  const baseline = sim.forecast();
+  const chart = new EvacuationChart($('chart'));
+  const crowd = new Crowd($('crowd'), PEOPLE);
+
+  let view: MapView | null = null;
+  let look: Look = memory.get('look') === 'uydu' ? 'uydu' : 'maket';
+  let tab: Tab = saved.tab ?? 'sim';
   let debris: Debris[] = saved.debris ?? [];
   let closed = new Set<number>(saved.closed ?? []);
-  let playing = false, speed = 30, randomRound = 0;
-  let dirty = true; // yalnızca bir şey değişince çizilir
-  const coastal = map.areas.flatMap((a, i) => (a.coastal ? [i] : []));
+  let playing = false, speed = 30, randomRound = saved.round ?? 0, touched = debris.length > 0, laggy = false;
+
+  // --- kişisel plan ---
+  const plan = new PlanPanel(map, sim.graph, {
+    blocks: () => sim.blocks,
+    closed: () => closed,
+    show: (home, way, focus) => {
+      labels.setHome(home && tab === 'plan' ? home : null);
+      view?.setRoute(tab === 'plan' && way ? way.pts : null);
+      if (tab === 'plan' && way && focus) view?.show(way.pts.concat(map.areas[way.area].c.map((v) => v / 10)));
+      renderHint();
+      renderState();
+    },
+  });
+  const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); });
+  const lowland = map.areas.reduce<number[]>((l, _, i) => (plan.risky(i) ? l.concat(i) : l), []);
 
   // --- senaryo ---
+  const finished = () => { const c = sim.counts(); return c.waiting + c.walking === 0; };
+
   function applyScenario(): void {
-    sim.setClosures(debris, [...closed]);
-    piles.update(debris);
-    scene.setAreas(closed);
-    const f = sim.forecast();
+    // Tahliye bittikten sonraki değişiklik kimseyi etkilemezdi: yeni senaryo baştan başlar.
+    if (!playing && sim.time > 0 && finished()) sim.reset();
+    sim.setClosures(debris, Array.from(closed));
+    view?.setClosures(debris, closed);
+    const f = sim.forecast(), c = sim.counts();
     const lost = f.filter((t) => t === Infinity).length;
     const delays = f.map((t, i) => t - baseline[i]).filter((d) => d > 5 && d < Infinity);
     const changed = debris.length + closed.size > 0 || delays.length > 0;
-    const p95 = arrivalAt(f, 0.95), diff = p95 - arrivalAt(baseline, 0.95);
+    const p95 = arrivalAt(f, 0.95), diff = p95 - arrivalAt(baseline, 0.95), reachable = p95 < Infinity;
+    const stranded = Array.from(sim.arrivedArea).filter((a) => closed.has(a)).length;
 
-    $('result').textContent = Number.isFinite(p95)
+    $('result').textContent = reachable
       ? `${count(PEOPLE)} kişiden ${count(PEOPLE * 0.95)}’si ${within(p95)} toplanma alanına varıyor.`
       : `${count(lost)} kişi toplanma alanına ulaşamıyor.`;
     const avg = delays.reduce((a, b) => a + b, 0) / (delays.length || 1);
     $('impact').textContent = !changed
       ? 'Şu an bütün yollar açık. Haritadaki bir yola dokunup ne değiştiğine bak.'
       : [
-        delays.length ? `${count(delays.length)} kişinin varışı ortalama ${duration(avg)} gecikiyor.` : 'Gecikmesi belirgin olan kimse yok.',
-        Number.isFinite(diff) && diff >= 1 ? `${count(PEOPLE * 0.95)} kişinin varması ${duration(diff)} uzuyor.` : '',
-        lost && Number.isFinite(p95) ? `${count(lost)} kişi mahsur kalıyor.` : '',
+        delays.length ? `${count(delays.length)} kişinin varışı ortalama ${duration(avg)} gecikiyor.` : lost ? '' : 'Gecikmesi belirgin olan kimse yok.',
+        reachable && diff >= 1 ? `${count(PEOPLE * 0.95)} kişinin varması ${duration(diff)} uzuyor.` : '',
+        lost && reachable ? `${count(lost)} kişi mahsur kalıyor.` : '',
+        stranded ? `${count(stranded)} kişi, sonradan kapattığın alanda bekliyor.` : '',
+        c.arrived ? `Değişiklik, henüz varmamış ${count(PEOPLE - c.arrived)} kişiyi etkiliyor. Tam etkiyi görmek için başa al.` : '',
       ].filter(Boolean).join(' ');
     chart.setData(baseline, f, changed);
     $<HTMLButtonElement>('clear').disabled = !(debris.length + closed.size);
-    $('coast').setAttribute('aria-pressed', String(coastal.every((i) => closed.has(i))));
-    renderState();
+    $('coast').setAttribute('aria-pressed', String(lowland.every((i) => closed.has(i))));
+    if (debris.length) touched = true;
+    setPlaying(playing);
+    plan.update(false);
   }
 
   function toggleArea(i: number): void {
@@ -68,11 +97,15 @@ function start(saved: { debris?: Debris[]; closed?: number[] }): void {
   }
 
   // --- anlık durum ---
-  const crowd = new Crowd($('crowd'), PEOPLE);
   const areaRows = map.areas.map((a, i) => {
     const li = document.createElement('li');
     const name = document.createElement('span'), num = document.createElement('b'), btn = document.createElement('button');
-    name.textContent = a.name + (a.coastal ? ' (kıyıda)' : '');
+    name.textContent = a.name;
+    if (plan.risky(i)) {
+      const note = document.createElement('small');
+      note.textContent = a.coastal ? 'Deniz ya da dere ağzı kenarında' : `Alçakta, denizden yaklaşık ${Math.round(a.elev)} m yüksek`;
+      name.append(note);
+    }
     btn.onclick = () => toggleArea(i);
     li.append(name, num, btn);
     $('areas').append(li);
@@ -90,32 +123,32 @@ function start(saved: { debris?: Debris[]; closed?: number[] }): void {
       btn.setAttribute('aria-label', `${map.areas[i].name}: ${off ? 'aç' : 'kapat'}`);
       li.classList.toggle('off', off);
     });
-    labels.setState(arrived, closed);
+    labels.setState(tab === 'sim' ? arrived : null, closed, tab === 'plan' ? plan.chosen : -1);
     chart.setTime(sim.time);
     $('clock').textContent = clock(sim.time);
-    people.update(sim);
-    dirty = true;
+    view?.setPeople(tab === 'sim' ? sim : null);
   }
 
   // --- zaman ---
-  const finished = () => { const c = sim.counts(); return c.waiting + c.walking === 0; };
   function setPlaying(on: boolean): void {
     playing = on;
-    $('play').textContent = on ? 'Duraklat' : finished() ? 'Baştan izle' : sim.time ? 'Devam et' : 'Tahliyeyi başlat';
+    $('play').textContent = on ? 'Duraklat' : !sim.time ? 'Tahliyeyi başlat' : finished() ? 'Baştan izle' : 'Devam et';
+    renderHint();
+    renderState();
   }
   function restart(): void {
-    sim = new Simulation(map, { count: PEOPLE, seed: SEED });
+    sim.reset();
     applyScenario();
   }
-  $('play').onclick = () => { if (!playing && finished() && sim.time) restart(); setPlaying(!playing); };
-  $('restart').onclick = () => { restart(); setPlaying(false); };
+  $('play').onclick = () => { if (!playing && sim.time && finished()) restart(); setPlaying(!playing); };
+  $('restart').onclick = () => { playing = false; restart(); };
   for (const v of SPEEDS) {
     const b = document.createElement('button');
     b.textContent = `${v}×`;
     b.setAttribute('aria-pressed', String(v === speed));
     b.onclick = () => {
       speed = v;
-      [...$('speeds').children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      Array.from($('speeds').children).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     };
     $('speeds').append(b);
   }
@@ -131,105 +164,194 @@ function start(saved: { debris?: Debris[]; closed?: number[] }): void {
     applyScenario();
   };
   $('coast').onclick = () => {
-    const all = coastal.every((i) => closed.has(i));
-    for (const i of coastal) if (all) closed.delete(i); else closed.add(i);
+    const all = lowland.every((i) => closed.has(i));
+    for (const i of lowland) if (all) closed.delete(i); else closed.add(i);
     applyScenario();
   };
   $('clear').onclick = () => { debris = []; closed = new Set(); applyScenario(); };
 
-  // --- haritaya dokunma: sürüklemek haritayı kaydırır, dokunmak enkaz bırakır ---
-  function target(e: PointerEvent) {
-    const r = canvas.getBoundingClientRect();
-    const p = scene.pick(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-    if (!p) return null;
-    const old = debris.findIndex((d) => Math.hypot(d.x - p[0], d.y - p[1]) < d.r * 1.5);
-    const hit = nearestEdge(sim.graph, p[0], p[1]);
-    return { old, hit: hit.dist < SNAP ? hit : null };
+  // --- sekmeler ---
+  function renderHint(): void {
+    const text = laggy ? 'Harita takılıyorsa sağdaki 2B düğmesine dokun'
+      : tab === 'plan' && !plan.home ? 'Haritada evine dokun'
+        : tab === 'sim' && !touched && !playing && !sim.time ? 'Bir yola dokun, oraya enkaz düşsün' : '';
+    hint.textContent = text;
+    hint.hidden = !text || !view;
   }
-  function say(text: string, e: PointerEvent): void {
+  function setTab(next: Tab): void {
+    tab = next;
+    if (tab !== 'sim' && playing) playing = false;
+    for (const t of TABS) {
+      const on = t === tab, b = $(`t-${t}`);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      $(`p-${t}`).hidden = !on;
+    }
+    $('transport').hidden = tab !== 'sim';
+    tip.hidden = true;
+    $('panel').scrollTop = 0;
+    setPlaying(playing);
+    plan.update(true);
+  }
+  for (const t of TABS) $(`t-${t}`).onclick = () => setTab(t);
+  $('tabs').onkeydown = (e) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0;
+    if (!step) return;
+    setTab(TABS[(TABS.indexOf(tab) + step) % 3]);
+    $(`t-${tab}`).focus();
+  };
+
+  // --- haritaya dokunma: sürüklemek haritayı kaydırır; dokunmak enkaz bırakır ya da evi seçer ---
+  function target(e: Press) {
+    const r = holder.getBoundingClientRect();
+    const p = view?.pick((e.x - r.left) / r.width, (e.y - r.top) / r.height);
+    if (!p) return null;
+    const old = tab === 'sim' ? debris.findIndex((d) => Math.hypot(d.x - p[0], d.y - p[1]) < d.r * 1.5) : -1;
+    const hit = nearestEdge(sim.graph, p[0], p[1]);
+    return { p, old, hit: hit.dist < (tab === 'sim' ? SNAP : 120) ? hit : null };
+  }
+  function say(text: string, e: Press): void {
     const r = stage.getBoundingClientRect();
     tip.hidden = false;
     tip.textContent = text;
-    tip.style.left = `${Math.min(r.width - 110, Math.max(110, e.clientX - r.left))}px`;
-    tip.style.top = `${Math.max(48, e.clientY - r.top - 16)}px`;
+    tip.style.left = `${Math.min(r.width - 110, Math.max(110, e.x - r.left))}px`;
+    tip.style.top = `${Math.max(48, e.y - r.top - 16)}px`;
   }
-  let down: [number, number] | null = null, hovering = 0;
-  canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; tip.hidden = true; });
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || e.buttons) return;
-    cancelAnimationFrame(hovering);
-    hovering = requestAnimationFrame(() => {
-      const t = target(e);
-      canvas.style.cursor = t && (t.hit || t.old >= 0) ? 'pointer' : 'grab';
-      if (!t || (!t.hit && t.old < 0)) { tip.hidden = true; return; }
-      const road = t.hit && map.names[sim.graph.edges[t.hit.edge].name];
-      say(t.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
+  let press: { id: number; x: number; y: number } | null = null, fingers = 0, hovering = 0;
+  const release = () => { fingers = Math.max(0, fingers - 1); };
+  function listen(canvas: HTMLCanvasElement): void {
+    fingers = 0;
+    onPress(canvas, {
+      down: (e) => { press = ++fingers === 1 ? e : null; tip.hidden = true; }, // iki parmak: yakınlaştırma
+      cancel: () => { release(); press = null; },
+      move: (e) => {
+        if (!e.mouse || e.held || tab === 'guide') return;
+        cancelAnimationFrame(hovering);
+        hovering = requestAnimationFrame(() => {
+          const t = target(e);
+          canvas.style.cursor = t && (t.hit || t.old >= 0) ? 'pointer' : 'grab';
+          if (!t || (!t.hit && t.old < 0)) { tip.hidden = true; return; }
+          const road = t.hit && map.names[sim.graph.edges[t.hit.edge].name];
+          say(tab === 'plan' ? 'Evim burada' : t.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
+        });
+      },
+      up: (e) => {
+        release();
+        const p = press;
+        press = null;
+        if (!p || p.id !== e.id || tab === 'guide' || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
+        const t = target(e);
+        if (!t) return;
+        if (tab === 'plan') {
+          if (t.hit) plan.setHome(t.p[0], t.p[1]); else say('Burada bina yok. Evine dokun.', e);
+          return;
+        }
+        if (t.old >= 0) debris.splice(t.old, 1);
+        else if (t.hit) debris.push({ x: t.hit.x, y: t.hit.y, r: DEBRIS_RADIUS });
+        else { say('Burada yol yok. Bir yola dokun.', e); return; }
+        applyScenario();
+      },
     });
-  });
-  canvas.addEventListener('pointerleave', () => { cancelAnimationFrame(hovering); tip.hidden = true; });
-  canvas.addEventListener('pointercancel', () => { down = null; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-    down = null;
-    const t = target(e);
-    if (!t) return;
-    if (t.old >= 0) debris.splice(t.old, 1);
-    else if (t.hit) debris.push({ x: t.hit.x, y: t.hit.y, r: DEBRIS_RADIUS });
-    else { say('Burada yol yok. Bir yola dokun.', e); return; }
-    applyScenario();
-  });
+    canvas.addEventListener('mouseleave', () => { cancelAnimationFrame(hovering); tip.hidden = true; });
+  }
 
-  $('zoomIn').onclick = () => scene.zoom(0.72);
-  $('zoomOut').onclick = () => scene.zoom(1 / 0.72);
-  $('turn').onclick = () => scene.turn(Math.PI / 6);
-
-  const m = map.meta;
-  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var, diğerleri tahmin. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
-
-  scene.controls.addEventListener('change', () => { dirty = true; });
+  // --- görünüm: 3B maket ya da 2B harita, çizim ya da uydu ---
+  const canDo3D = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
   let W = 0, H = 0;
   function resize(): void {
     W = stage.clientWidth; H = stage.clientHeight;
-    if (!W || !H) return;
-    scene.resize(W, H);
-    people.resize(canvas.height, scene.camera.fov, scene.renderer.getPixelRatio());
-    dirty = true;
+    if (W && H) view?.resize(W, H);
   }
-  new ResizeObserver(resize).observe(stage);
-  resize();
-  scene.home();
-  applyScenario();
-  $('loading').remove();
-
-  let last = performance.now(), panelAt = 0;
-  scene.renderer.setAnimationLoop((now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    if (playing) {
-      sim.step(dt * speed);
-      people.update(sim);
-      if (now - panelAt > 100) {
-        panelAt = now;
-        if (finished()) setPlaying(false);
-        renderState();
+  function setLook(l: Look): void {
+    look = l;
+    memory.set('look', l);
+    view?.setLook(l);
+    stage.classList.toggle('photo', l === 'uydu');
+    for (const id of ['maket', 'uydu']) $(id).setAttribute('aria-pressed', String(id === l));
+  }
+  let mounting = 0;
+  async function mount(flat: boolean): Promise<void> {
+    const turn = ++mounting;
+    let next: MapView | null = null;
+    if (!flat) {
+      try {
+        const { CityScene } = await import('./render/scene');
+        if (turn !== mounting) return;
+        next = new CityScene(map, sim.graph, {
+          photo, people: PEOPLE,
+          onLost: () => { void mount(true); },
+          onSlow: () => { laggy = true; renderHint(); },
+        });
+      } catch (err) {
+        console.warn('3B harita açılamadı, 2B gösteriliyor', err);
       }
     }
-    scene.controls.update(); // kamera kıpırdadıysa 'change' olayı gelir
-    if (!dirty && !playing) return;
-    dirty = false;
-    piles.scaleTo(scene.distance);
-    scene.render();
-    labels.place(scene, W, H);
-  });
+    view?.dispose();
+    view = next ?? new FlatView(map, sim.graph, photo);
+    laggy = false;
+    holder.append(view.canvas);
+    listen(view.canvas);
+    const is3D = !!next;
+    $('flat').textContent = is3D ? '2B' : '3B';
+    $('flat').setAttribute('aria-label', is3D ? '2B haritaya geç' : '3B haritaya geç');
+    $('flat').hidden = !is3D && !canDo3D();
+    $('turn').hidden = !is3D;
+    resize();
+    view.home();
+    setLook(look);
+    applyScenario();
+    plan.update(true);
+    // Yazı tipi haritadan sonra yüklenirse sokak adları yeniden yazılır.
+    const drawn = view;
+    void document.fonts?.ready.then(() => { if (view === drawn) drawn.setLook(look); });
+  }
+  $('maket').onclick = () => setLook('maket');
+  $('uydu').onclick = () => setLook('uydu');
+  $('flat').onclick = () => {
+    const flat = $('flat').textContent === '2B';
+    memory.set('2b', flat ? '1' : '');
+    void mount(flat);
+  };
+  $('home').onclick = () => view?.home();
+  $('zoomIn').onclick = () => view?.zoom(0.72);
+  $('zoomOut').onclick = () => view?.zoom(1 / 0.72);
+  $('turn').onclick = () => view?.turn(Math.PI / 6);
 
-  hot?.snapshot(() => ({ debris, closed: [...closed] }));
+  const m = map.meta;
+  $('source').textContent = 'Bu bir gösterim, gerçek tahliye planı değil. Alanlar resmî liste değildir: haritadaki büyük parklar ve okullar seçildi. Kendi resmî alanını e-Devlet’ten öğrenebilirsin.';
+  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Çatı türü ve ağaçlar uydu resminden okundu; pencereler ve cami kubbeleri temsilîdir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
+  bagList($('bag'));
+
+  onResize(stage, resize);
+  setTab(tab);
+  void mount(memory.get('2b') === '1' || !canDo3D()).then(() => { $('loading').hidden = true; });
+
+  let last = performance.now(), panelAt = 0;
+  const loop = (now: number) => {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    if (!view) return;
+    if (playing) {
+      sim.step(dt * speed);
+      view.setPeople(sim);
+      if (now - panelAt > 100) {
+        panelAt = now;
+        if (finished()) setPlaying(false); else renderState();
+      }
+    }
+    if (view.frame(now)) labels.place(view, W, H);
+  };
+  requestAnimationFrame(loop);
+
+  hot?.snapshot(() => ({ debris, closed: Array.from(closed), round: randomRound, tab }));
   // Tarayıcı sınamaları için kanca (tests/browser.mjs)
-  Object.assign(window, { __sim: { get sim() { return sim; }, get debris() { return debris; }, scene } });
+  Object.assign(window, { __sim: { sim, plan, get debris() { return debris; }, get view() { return view; } } });
 }
 
-interface Hot { snapshot(f: () => unknown): void; ready?(f: (d: never) => void): void; data?: never }
+interface Hot { snapshot(f: () => unknown): void; ready?(f: (d?: Saved) => void): void; data?: Saved }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
-// Giriş yazıları çizildikten sonra kur.
+// "Harita kuruluyor" yazısı çizildikten sonra kur.
 requestAnimationFrame(() => setTimeout(() => (hot?.ready ? hot.ready((d) => start(d ?? {})) : start(hot?.data ?? {}))));
 
 // Bir web adresinden açıldıysa sonraki açılışlar internetsiz de çalışsın (public/sw.js).

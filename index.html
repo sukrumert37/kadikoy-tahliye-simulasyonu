@@ -7,53 +7,135 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
-<main id="map" aria-label="Kadıköy merkezinin 3B haritası">
-  <canvas id="view"></canvas>
+<main id="map" aria-label="Kadıköy merkezinin haritası">
+  <div id="view"></div>
   <div id="labels"></div>
   <p id="tip" hidden></p>
   <p id="loading">Harita kuruluyor</p>
-  <div id="camera" role="group" aria-label="Görünüm">
+  <p id="hint" hidden></p>
+  <div id="looks" role="group" aria-label="Harita görünümü">
+    <button id="maket">Maket</button><button id="uydu">Uydu</button>
+  </div>
+  <div id="camera" role="group" aria-label="Haritayı oynat">
     <button id="zoomIn" aria-label="Yakınlaş">+</button>
     <button id="zoomOut" aria-label="Uzaklaş">−</button>
     <button id="turn" aria-label="Haritayı döndür"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 1 2.6 5.4M5 19v-4.5h4.5"/></svg></button>
+    <button id="home" aria-label="Bütün haritayı göster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="flat">2B</button>
   </div>
   <div id="transport" role="group" aria-label="Zaman">
     <button id="play">Tahliyeyi başlat</button>
     <output id="clock" aria-label="Geçen süre">00:00</output>
     <div id="speeds" role="group" aria-label="Hız"></div>
-    <button id="restart">Başa al</button>
+    <button id="restart" aria-label="Başa al"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z"/></svg><span>Başa al</span></button>
   </div>
 </main>
 <aside id="panel">
-  <header>
+  <div id="top">
     <h1>Kadıköy tahliye simülasyonu</h1>
-    <p id="result"></p>
-    <div id="crowd"></div>
-  </header>
-  <section>
-    <p id="impact" aria-live="polite"></p>
-    <div id="chart"></div>
-  </section>
-  <section>
-    <div class="head"><h2>Senaryoyu değiştir</h2><button id="clear">Temizle</button></div>
-    <p>Haritada bir yola dokun, oraya enkaz düşsün. Enkaza yeniden dokunursan kalkar.</p>
-    <div class="row">
-      <button id="random">10 rastgele enkaz</button>
-      <button id="coast" aria-pressed="false">Kıyıyı kapat</button>
+    <div id="tabs" role="tablist" aria-label="Bölümler">
+      <button role="tab" id="t-sim" aria-controls="p-sim">Simülasyon</button>
+      <button role="tab" id="t-plan" aria-controls="p-plan">Evimin planı</button>
+      <button role="tab" id="t-guide" aria-controls="p-guide">Ne yapmalı</button>
     </div>
-    <p class="small">“Kıyıyı kapat”, deniz kenarındaki toplanma alanlarını devre dışı bırakır. Tsunami riski varsa bu alanlar uygun olmayabilir.</p>
-  </section>
-  <section>
-    <h2>Toplanma alanları</h2>
-    <ul id="areas"></ul>
-  </section>
-  <section>
-    <h2>Sınırları</h2>
-    <p>Bu bir gösterim, gerçek tahliye planı değil. Alanlar resmî liste değildir: haritadaki büyük parklar ve okullar seçildi. Kendi resmî alanını e-Devlet’ten öğrenebilirsin.</p>
-    <p id="facts"></p>
-    <p class="small">Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a></p>
-  </section>
+  </div>
+
+  <div id="p-sim" role="tabpanel" aria-labelledby="t-sim">
+    <header>
+      <p id="result" class="big"></p>
+      <div id="crowd"></div>
+    </header>
+    <section>
+      <p id="impact" aria-live="polite"></p>
+      <div id="chart"></div>
+    </section>
+    <section>
+      <div class="head"><h2>Senaryoyu değiştir</h2><button id="clear" class="link">Hepsini temizle</button></div>
+      <p>Haritada bir yola dokun, oraya enkaz düşsün. Enkaza yeniden dokunursan kalkar. Yeşil tabelaya dokunursan o alan kapanır.</p>
+      <div class="row">
+        <button id="random">10 rastgele enkaz</button>
+        <button id="coast" aria-pressed="false">Kıyıyı kapat</button>
+      </div>
+      <p class="small">“Kıyıyı kapat”, deniz kenarındaki ve 10 metreden alçaktaki alanları devre dışı bırakır. Kuvvetli depremden sonra deniz kabarırsa bu alanlar güvenli olmayabilir.</p>
+    </section>
+    <section>
+      <h2>Toplanma alanları</h2>
+      <ul id="areas"></ul>
+    </section>
+    <section>
+      <h2>Neye güvenebilirsin, neye güvenemezsin</h2>
+      <p id="source"></p>
+      <p id="facts"></p>
+      <p class="small">Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a>. Uydu görüntüsü ve yükseklik: Copernicus Sentinel-2 (2026 yazı) ve Copernicus DEM verisinden üretildi.</p>
+    </section>
+  </div>
+
+  <div id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+    <header><p id="planResult" class="big" aria-live="polite"></p></header>
+    <section>
+      <div class="row">
+        <button id="locate">Konumumu kullan</button>
+        <button id="share">Aileme gönder</button>
+      </div>
+      <p id="planNote" class="note" hidden></p>
+      <h2>Kim yürüyecek?</h2>
+      <div id="walkers" class="choice" role="group" aria-label="Kim yürüyecek?"></div>
+    </section>
+    <div id="planBody" hidden>
+      <section>
+        <p id="planCoast" class="warn" hidden></p>
+        <h2>Yol</h2>
+        <p id="planWay"></p>
+        <p id="planWheel" class="small" hidden>Bu yol merdivenden geçmez. Kaldırım yüksekliği ve eğim haritada olmadığı için yolu önceden bir kez deneyin.</p>
+        <h2>Oraya gidilemezse</h2>
+        <p id="planSpare"></p>
+        <p id="planScene" class="small" hidden>Simülasyon sekmesinde bıraktığın enkaz ve kapattığın alanlar bu yolu da etkiliyor.</p>
+      </section>
+      <section>
+        <p class="small">Evinin yeri yalnızca bu cihazda saklanır, hiçbir yere gönderilmez. <button id="forget" class="link">Evimi unut</button></p>
+      </section>
+    </div>
+    <section>
+      <p class="small">Süreler hasarsız yollara göre yaklaşıktır. Yolu bugünden ailenle bir kez yürü.</p>
+    </section>
+  </div>
+
+  <div id="p-guide" role="tabpanel" aria-labelledby="t-guide" hidden>
+    <header>
+      <p class="big">Acil durumda 112</p>
+      <a id="call" href="tel:112">112’yi ara</a>
+    </header>
+    <section>
+      <h2>Sarsıntı sürerken</h2>
+      <ol>
+        <li>Çök, başını ve enseni koru, sağlam bir yere tutun. Sarsıntı durana kadar yerinde kal.</li>
+        <li>Camdan, dolaptan ve devrilebilecek eşyadan uzak dur.</li>
+        <li>Merdivene, balkona ve asansöre koşma.</li>
+        <li>Dışarıdaysan binalardan, duvarlardan ve elektrik direklerinden uzaklaş.</li>
+      </ol>
+      <h2>Sarsıntı durunca</h2>
+      <ol>
+        <li>Önce kendini, sonra yanındakileri kontrol et.</li>
+        <li>Gazı, suyu ve elektriği kapat. Gaz kokusu varsa hiçbir elektrik düğmesine dokunma, ateş yakma.</li>
+        <li>Ayakkabını giy, çantanı al, merdivenden in. Asansöre binme.</li>
+        <li>Binalardan uzak durarak toplanma alanına yürü. Yollar ambulans ve itfaiyeye kalsın diye araca binme.</li>
+        <li>Telefonu yalnızca acil durum için kullan, ailene mesaj yaz.</li>
+        <li>Artçı sarsıntı olabilir. Hasarlı binaya girme.</li>
+      </ol>
+      <h2>Deniz kenarındaysan</h2>
+      <p>Kuvvetli ya da uzun bir sarsıntı hissettiysen uyarı bekleme, hemen denizden ve dereden uzağa, yükseğe yürü. Resmî açıklama gelene kadar kıyıya dönme.</p>
+      <h2>Enkaz altında kalırsan</h2>
+      <p>Gücünü koru, tozdan ağzını ve burnunu kapat. Sürekli bağırmak yerine düdük çal ya da boruya, duvara aralıklarla vur. Ateş yakma.</p>
+    </section>
+    <section>
+      <h2>Afet çantası</h2>
+      <ul id="bag"></ul>
+      <p class="small">İşaretlerin bu cihazda kalır.</p>
+    </section>
+    <section id="guideSource"></section>
+  </div>
 </aside>
 <script type="module" src="/src/main.ts"></script>
+<script nomodule>document.getElementById('loading').innerHTML = 'Bu tarayıcı çok eski, haritayı açamıyor. Tarayıcını güncelle ya da başka bir tarayıcı dene.';</script>
 </body>
 </html>

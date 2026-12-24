@@ -1,60 +1,81 @@
-import type { CityScene } from '../render/scene';
+import type { MapView } from '../render/view';
 import type { MapData } from '../sim/types';
 import { PERSON } from './crowd';
 
-/** Haritanın üstünde duran toplanma alanı tabelaları ve semt adları. */
-export class Labels {
-  private readonly signs: { el: HTMLButtonElement; num: HTMLElement; x: number; y: number }[];
-  private readonly places: { el: HTMLElement; x: number; y: number }[];
+interface Label { el: HTMLElement; x: number; y: number; up: number; w: number }
 
-  constructor(host: HTMLElement, private readonly map: MapData, toggleArea: (i: number) => void) {
+const KINDS = ['place', 'place known', 'place known care', 'place known fire'];
+
+/** Haritanın üstündeki toplanma alanı tabelaları, ev işareti, tanınan yerler ve semt adları. */
+export class Labels {
+  private readonly signs: (Label & { num: HTMLElement })[];
+  private readonly names: Label[];
+  private readonly home: Label;
+
+  constructor(host: HTMLElement, private readonly map: MapData, pick: (area: number) => void) {
     this.signs = map.areas.map((a, i) => {
       const el = document.createElement('button');
       el.className = 'sign';
-      const num = document.createElement('b');
-      const name = document.createElement('span');
+      const num = document.createElement('b'), name = document.createElement('span');
       name.textContent = a.name;
       el.insertAdjacentHTML('afterbegin', PERSON);
       el.append(num, name);
-      el.onclick = () => toggleArea(i);
+      el.onclick = () => pick(i);
       host.append(el);
-      return { el, num, x: a.c[0] / 10, y: a.c[1] / 10 };
+      return { el, num, x: a.c[0] / 10, y: a.c[1] / 10, up: 12, w: 0 };
     });
-    this.places = map.places.map(([name, x, y]) => {
+    // Tanınan yerler önce: çakışmada semt adı gizlenir.
+    this.names = map.places.slice().sort((a, b) => b[3] - a[3]).map(([name, x, y, kind]) => {
       const el = document.createElement('span');
-      el.className = 'place';
+      el.className = KINDS[kind];
       el.textContent = name;
       host.append(el);
-      return { el, x: x / 10, y: y / 10 };
+      return { el, x: x / 10, y: y / 10, up: 24, w: 0 };
+    });
+    const el = document.createElement('span');
+    el.className = 'place known mine';
+    el.textContent = 'Evin';
+    el.style.visibility = 'hidden';
+    host.append(el);
+    this.home = { el, x: NaN, y: 0, up: 8, w: 0 };
+  }
+
+  /** `counts` null ise tabelalarda sayı yerine yalnızca alan simgesi görünür. */
+  setState(counts: number[] | null, closed: Set<number>, chosen: number): void {
+    this.signs.forEach((s, i) => {
+      const off = closed.has(i), text = off ? 'Kapalı' : counts && counts[i] ? String(counts[i]) : '';
+      if (s.num.textContent !== text) { s.num.textContent = text; s.w = 0; }
+      s.el.classList.toggle('off', off);
+      if (s.el.classList.contains('chosen') !== (i === chosen)) { s.el.classList.toggle('chosen', i === chosen); s.w = 0; }
+      const name = this.map.areas[i].name;
+      s.el.setAttribute('aria-label', !counts ? `${name}: yolu göster` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`);
     });
   }
 
-  setState(arrived: number[], closed: Set<number>): void {
-    this.signs.forEach(({ el, num }, i) => {
-      const off = closed.has(i);
-      num.textContent = off ? 'Kapalı' : arrived[i] ? String(arrived[i]) : '';
-      el.classList.toggle('off', off);
-      el.setAttribute('aria-label', `${this.map.areas[i].name}: ${off ? 'kapalı, açmak için seç' : `${arrived[i]} kişi vardı, kapatmak için seç`}`);
-    });
+  setHome(at: [number, number] | null): void {
+    [this.home.x, this.home.y] = at ?? [NaN, 0];
   }
 
-  place(scene: CityScene, w: number, h: number): void {
-    const put = (el: HTMLElement, x: number, y: number, up: number) => {
-      const [px, py, d] = scene.project(x, y, up);
-      const show = d < Infinity && px > 0 && px < 1 && py > 0 && py < 1;
-      el.style.visibility = show ? 'visible' : 'hidden';
-      if (show) el.style.transform = `translate(${(px * w).toFixed(1)}px,${(py * h).toFixed(1)}px) translate(-50%,-100%)`;
-      return { d, x: px * w, y: py * h };
+  place(view: MapView, w: number, h: number): void {
+    const taken: number[][] = [];
+    const put = (l: Label, always: boolean) => {
+      const [px, py, d] = view.project(l.x, l.y, l.up), x = px * w, y = py * h;
+      if (!l.w) l.w = l.el.offsetWidth;
+      const box = [x - l.w / 2 - 4, y - 24, x + l.w / 2 + 4, y + 2];
+      const show = d < Infinity && px > 0 && px < 1 && py > 0 && py < 1
+        && (always || !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));
+      l.el.style.visibility = show ? 'visible' : 'hidden';
+      if (show) {
+        l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+        taken.push(box);
+      }
+      return d;
     };
-    const taken = this.signs.map((s) => {
-      const at = put(s.el, s.x, s.y, 12);
-      s.el.classList.toggle('near', at.d < 1150);
-      return at;
-    });
-    // Semt adı bir tabelayla çakışıyorsa tabela kalır.
-    for (const p of this.places) {
-      const at = put(p.el, p.x, p.y, 30);
-      if (taken.some((s) => Math.abs(s.x - at.x) < 64 && Math.abs(s.y - at.y) < 30)) p.el.style.visibility = 'hidden';
+    put(this.home, true);
+    for (const s of this.signs) {
+      const near = put(s, true) < 1150;
+      if (near !== s.el.classList.contains('near')) { s.el.classList.toggle('near', near); s.w = 0; }
     }
+    for (const n of this.names) put(n, false);
   }
 }

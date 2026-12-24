@@ -1,6 +1,9 @@
 import type { Graph } from './graph';
 import type { Blocks } from './types';
 
+/** Bir yol parçasından çıkış: yön (-1 başa, +1 sona, 0 yol yok) ve alana etkin uzaklık. */
+export interface Exit { dir: number; cost: number }
+
 export interface Routing {
   /** Düğümden en yakın açık alana etkin uzaklık (m); ulaşılamıyorsa Infinity */
   cost: Float64Array;
@@ -71,5 +74,40 @@ export function computeRouting(g: Graph, sources: number[][], blocks: Blocks): R
       }
     }
   }
+
+  // Enkazın altında kalan kavşaktakiler: kimse içeri giremez ama içeridekiler çıkabilir. Bunun için
+  // yalnızca enkazın ucuna dayandığı düğümlere, dışarı doğru bir çıkış maliyeti verilir.
+  for (let changed = true; changed;) {
+    changed = false;
+    blocks.forEach((iv, ei) => {
+      if (iv.length > 1) return;
+      const e = g.edges[ei], w = e.len * e.factor;
+      const leave = (from: number, to: number) => {
+        if (cost[to] + w >= cost[from]) return;
+        cost[from] = cost[to] + w;
+        next[from] = ei;
+        area[from] = area[to];
+        changed = true;
+      };
+      if (iv[0][0] <= 1e-6) leave(e.u, e.v);
+      if (iv[0][1] >= e.len - 1e-6) leave(e.v, e.u);
+    });
+  }
   return { cost, next, area };
+}
+
+/**
+ * `edge` parçasının `s` metresinden en ucuz çıkış. Araya giren enkaz geçilmez;
+ * enkazın içindeki kişi iki yöne de çıkabilir.
+ */
+export function exitFrom(g: Graph, r: Routing, blocks: Blocks, edge: number, s: number): Exit {
+  const e = g.edges[edge];
+  let toU = s * e.factor + r.cost[e.u];
+  let toV = (e.len - s) * e.factor + r.cost[e.v];
+  for (const [a, b] of blocks.get(edge) ?? []) {
+    if (b < s) toU = Infinity;
+    if (a > s) toV = Infinity;
+  }
+  if (toU === Infinity && toV === Infinity) return { dir: 0, cost: Infinity };
+  return toU <= toV ? { dir: -1, cost: toU } : { dir: 1, cost: toV };
 }

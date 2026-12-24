@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Phase, type Simulation } from '../sim/simulation';
+import { PHASE_COLORS } from './view';
 
-/** Haritadaki durum renkleri: binada, yolda, mahsur, alanda. Beyaz zeminde renk körlüğü sınamasından geçti. */
-export const PHASE_COLORS = ['#4d5a63', '#f05a00', '#6d2fd8', '#00703c'];
+
+
 
 const vertex = /* glsl */ `
   attribute vec3 tint;

@@ -12,3 +12,6 @@ export const clock = (sec: number) =>
   `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 export const count = (n: number) => n.toLocaleString('tr-TR');
+
+/** Kişisel plan için yuvarlak süre: "yaklaşık 9 dk". Yukarı yuvarlanır. */
+export const about = (sec: number) => `yaklaşık ${Math.max(1, Math.ceil(sec / 60))}\u00a0dk`;

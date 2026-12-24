@@ -1,0 +1,269 @@
+import type { Edge, Graph } from '../sim/graph';
+import type { Simulation } from '../sim/simulation';
+import type { Debris, MapData } from '../sim/types';
+import { onPress } from '../ui/pointer';
+import { streetLabels, type StreetLabel } from './streets';
+import { PHASE_COLORS, ROUTE_COLOR, type Look, type MapView } from './view';
+
+const FONT = 'Overpass, "Segoe UI", system-ui, sans-serif';
+const VIEW = 2 * Math.tan((38 * Math.PI) / 360); // 3B kameranın görüş açısıyla aynı uzaklık ölçüsü
+
+/** Yukarıdan bakan 2B harita. 3B desteklemeyen telefonlar ve pilini korumak isteyenler için. */
+export class FlatView implements MapView {
+  readonly canvas = document.createElement('canvas');
+  private readonly ctx = this.canvas.getContext('2d')!;
+  /** Kişiler dışındaki her şey; yalnızca görünüm değişince yeniden çizilir. */
+  private readonly base = document.createElement('canvas');
+  private readonly names: StreetLabel[];
+  private readonly shapes: { path: Path2D; fill: string }[];
+  private readonly roads: { path: Path2D; width: number; color: string }[];
+  private readonly houses: { flat: Path2D; tiled: Path2D };
+  private readonly areas: Path2D[];
+  private readonly photo = new Image();
+  private readonly half: [number, number];
+  private W = 1; private H = 1; private dpr = 1;
+  private x = 0; private y = 0; private scale = 0.4;
+  private drawn = { x: 0, y: 0, scale: 0 };
+  private staleAt = 0;
+  private stale = true;
+  private dirty = true;
+  private look: Look = 'maket';
+  private debris: Debris[] = [];
+  private closed = new Set<number>();
+  private sim: Simulation | null = null;
+  private route: number[] | null = null;
+
+  constructor(map: MapData, graph: Graph, photo: string) {
+    const [x0, y0, x1, y1] = map.meta.bounds.map((v) => v / 10);
+    this.half = [(x1 - x0) / 2, (y1 - y0) / 2];
+    this.photo.onload = () => { this.stale = true; };
+    this.photo.src = photo;
+    this.names = streetLabels(map, graph, 160);
+
+    const poly = (list: number[][]) => {
+      const p = new Path2D();
+      for (const dm of list) {
+        for (let k = 0; k < dm.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, dm[k] / 10, -dm[k + 1] / 10);
+        p.closePath();
+      }
+      return p;
+    };
+    const line = (edges: Edge[]) => {
+      const p = new Path2D();
+      for (const e of edges) for (let k = 0; k < e.pts.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, e.pts[k], -e.pts[k + 1]);
+      return p;
+    };
+    const frame = [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => v * 10);
+    this.shapes = [
+      { path: poly([frame]), fill: '#2b8a9c' },
+      { path: poly(map.land), fill: '#d6ddd7' },
+      { path: poly(map.greens.filter((g) => g[0] === 0).map((g) => g[1])), fill: '#b4cfa6' },
+      { path: poly(map.greens.filter((g) => g[0] === 1).map((g) => g[1])), fill: '#86b488' },
+      { path: poly(map.water), fill: '#2b8a9c' },
+      { path: poly(map.plazas), fill: '#eaeee8' },
+    ];
+    const by = (f: (c: number) => boolean) => graph.edges.filter((e) => f(e.cls));
+    this.roads = [
+      { path: line(by((c) => c >= 5)), width: 2.6, color: '#eef1ea' },
+      { path: line(by((c) => c === 3 || c === 4)), width: 6.5, color: '#fafbf8' },
+      { path: line(by((c) => c < 3)), width: 11, color: '#fff1c9' },
+    ];
+    this.houses = { flat: poly(map.buildings.filter((b) => b[5] !== 1).map((b) => b[3])), tiled: poly(map.buildings.filter((b) => b[5] === 1).map((b) => b[3])) };
+    this.areas = map.areas.map((a) => poly([a.poly]));
+    this.gestures();
+  }
+
+  resize(w: number, h: number): void {
+    this.W = w; this.H = h;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of [this.canvas, this.base]) { c.width = Math.round(w * this.dpr); c.height = Math.round(h * this.dpr); }
+    this.stale = true;
+  }
+
+  home(): void {
+    this.x = this.y = 0;
+    this.scale = Math.min(this.W / (2 * this.half[0]), this.H / (2 * this.half[1])) * 0.98;
+    this.moved(0);
+  }
+
+  zoom(f: number): void { this.zoomAt(1 / f, this.W / 2, this.H / 2); }
+  turn(): void { /* 2B harita hep kuzeye bakar */ }
+  setLook(look: Look): void { this.look = look; this.stale = true; }
+  setClosures(debris: Debris[], closed: Set<number>): void { this.debris = debris; this.closed = closed; this.stale = true; }
+  setPeople(sim: Simulation | null): void { this.sim = sim; this.dirty = true; }
+  setRoute(pts: number[] | null): void { this.route = pts; this.stale = true; }
+  show(pts: number[]): void {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let k = 0; k < pts.length; k += 2) {
+      x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]);
+      y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]);
+    }
+    this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2;
+    this.scale = Math.min(2.5, (0.7 * this.W) / (x1 - x0 + 40), (0.6 * this.H) / (y1 - y0 + 40));
+    this.moved(0);
+  }
+  dispose(): void { this.canvas.remove(); }
+
+  pick(px: number, py: number): [number, number] | null {
+    const x = this.x + ((px - 0.5) * this.W) / this.scale, y = this.y - ((py - 0.5) * this.H) / this.scale;
+    return Math.abs(x) < this.half[0] && Math.abs(y) < this.half[1] ? [x, y] : null;
+  }
+
+  project(x: number, y: number): [number, number, number] {
+    return [0.5 + ((x - this.x) * this.scale) / this.W, 0.5 - ((y - this.y) * this.scale) / this.H, this.H / this.scale / VIEW];
+  }
+
+  frame(now: number): boolean {
+    if (this.staleAt && now > this.staleAt) this.stale = true;
+    if (!this.stale && !this.dirty) return false;
+    if (this.stale) this.drawBase();
+    this.stale = this.dirty = false;
+    const c = this.ctx, k = this.scale / this.drawn.scale;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#0f4553';
+    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // Sürükleme ve yakınlaştırma sırasında hazır resim kaydırılır; durunca yeniden çizilir.
+    c.drawImage(this.base,
+      (this.W / 2 + (this.drawn.x - this.x) * this.scale - (this.W / 2) * k) * this.dpr,
+      (this.H / 2 - (this.drawn.y - this.y) * this.scale - (this.H / 2) * k) * this.dpr,
+      this.base.width * k, this.base.height * k);
+    if (this.sim) this.drawPeople(c, this.sim);
+    return true;
+  }
+
+  private world(c: CanvasRenderingContext2D): void {
+    const s = this.scale * this.dpr;
+    c.setTransform(s, 0, 0, s, (this.W / 2) * this.dpr - this.x * s, (this.H / 2) * this.dpr + this.y * s);
+  }
+
+  private drawBase(): void {
+    const c = this.base.getContext('2d')!, photo = this.look === 'uydu' && this.photo.complete && this.photo.width > 0;
+    this.staleAt = 0;
+    this.drawn = { x: this.x, y: this.y, scale: this.scale };
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#0f4553';
+    c.fillRect(0, 0, this.base.width, this.base.height);
+    this.world(c);
+    c.lineCap = c.lineJoin = 'round';
+    if (photo) {
+      c.drawImage(this.photo, -this.half[0], -this.half[1], 2 * this.half[0], 2 * this.half[1]);
+    } else {
+      for (const s of this.shapes) { c.fillStyle = s.fill; c.fill(s.path); }
+    }
+    this.areas.forEach((a, i) => {
+      c.fillStyle = this.closed.has(i) ? '#b98d94' : '#2fa866';
+      c.globalAlpha = photo ? 0.45 : 1;
+      c.fill(a);
+      c.globalAlpha = 1;
+    });
+    c.globalAlpha = photo ? 0.3 : 1;
+    for (const r of this.roads.slice(photo ? 1 : 0)) { c.strokeStyle = r.color; c.lineWidth = photo ? r.width * 0.6 : r.width; c.stroke(r.path); }
+    c.globalAlpha = 1;
+    if (!photo) {
+      c.save();
+      c.translate(2.2, 1.6);
+      c.fillStyle = 'rgba(35,67,74,.28)';
+      c.fill(this.houses.flat); c.fill(this.houses.tiled);
+      c.restore();
+      c.lineWidth = 0.5;
+      c.strokeStyle = 'rgba(80,90,92,.45)';
+      for (const [p, fill] of [[this.houses.flat, '#f7f6f2'], [this.houses.tiled, '#ecd0c1']] as const) {
+        c.fillStyle = fill; c.fill(p);
+        if (this.scale > 0.9) c.stroke(p);
+      }
+    }
+    if (this.route) {
+      c.beginPath();
+      for (let k = 0; k < this.route.length; k += 2) (k ? c.lineTo : c.moveTo).call(c, this.route[k], -this.route[k + 1]);
+      const w = Math.max(4, 5 / this.scale);
+      c.strokeStyle = '#fff'; c.lineWidth = w * 1.8; c.stroke();
+      c.strokeStyle = ROUTE_COLOR; c.lineWidth = w; c.stroke();
+    }
+    this.drawNames(c, photo);
+    for (const d of this.debris) {
+      const r = Math.max(d.r, 8 / this.scale);
+      c.beginPath(); c.arc(d.x, -d.y, r, 0, 7);
+      c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
+      c.lineWidth = r * 0.3; c.strokeStyle = '#d1003f'; c.stroke();
+    }
+  }
+
+  private drawNames(c: CanvasRenderingContext2D, photo: boolean): void {
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 1.6;
+    c.fillStyle = photo ? '#fff' : '#2f474e';
+    c.strokeStyle = photo ? 'rgba(0,0,0,.65)' : 'rgba(255,255,255,.85)';
+    for (const n of this.names) {
+      if (n.size * this.scale < 8) continue;
+      c.save();
+      c.translate(n.x, -n.y);
+      c.rotate(-n.angle);
+      c.font = `600 ${n.size}px ${FONT}`;
+      c.strokeText(n.text, 0, 0); c.fillText(n.text, 0, 0);
+      c.restore();
+    }
+  }
+
+  private drawPeople(c: CanvasRenderingContext2D, sim: Simulation): void {
+    const p = [0, 0], r = Math.min(9, Math.max(1.9, 1.6 * this.scale)) * this.dpr, s = this.scale * this.dpr;
+    const ox = (this.W / 2) * this.dpr - this.x * s, oy = (this.H / 2) * this.dpr + this.y * s;
+    c.strokeStyle = '#fff';
+    c.lineWidth = r * 0.4;
+    PHASE_COLORS.forEach((color, ph) => {
+      c.beginPath();
+      for (let i = 0; i < sim.size; i++) {
+        if (sim.phase(i) !== ph) continue;
+        sim.position(i, p);
+        const x = p[0] * s + ox, y = -p[1] * s + oy;
+        c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.3);
+      }
+      c.fillStyle = color;
+      c.stroke(); c.fill();
+    });
+  }
+
+  private moved(wait = 140): void {
+    this.scale = Math.min(12, Math.max(0.12, this.scale));
+    this.x = Math.min(this.half[0], Math.max(-this.half[0], this.x));
+    this.y = Math.min(this.half[1], Math.max(-this.half[1], this.y));
+    this.dirty = true;
+    if (wait) this.staleAt = performance.now() + wait; else this.stale = true;
+  }
+
+  private zoomAt(f: number, px: number, py: number): void {
+    const wx = this.x + (px - this.W / 2) / this.scale, wy = this.y - (py - this.H / 2) / this.scale;
+    this.scale = Math.min(12, Math.max(0.12, this.scale * f));
+    this.x = wx - (px - this.W / 2) / this.scale;
+    this.y = wy + (py - this.H / 2) / this.scale;
+    this.moved();
+  }
+
+  private gestures(): void {
+    const on = new Map<number, { x: number; y: number }>();
+    onPress(this.canvas, {
+      down: (p) => { on.set(p.id, { x: p.x, y: p.y }); },
+      up: (p) => { on.delete(p.id); },
+      cancel: (p) => { on.delete(p.id); },
+      move: (p) => {
+        const old = on.get(p.id);
+        if (!old || (p.mouse && !p.held)) { on.delete(p.id); return; }
+        let other: { x: number; y: number } | null = null;
+        on.forEach((v, id) => { if (id !== p.id) other = v; });
+        const share = other ? 0.5 : 1;
+        this.x -= ((p.x - old.x) * share) / this.scale;
+        this.y += ((p.y - old.y) * share) / this.scale;
+        if (other) {
+          const o: { x: number; y: number } = other, r = this.canvas.getBoundingClientRect();
+          const was = Math.hypot(old.x - o.x, old.y - o.y), is = Math.hypot(p.x - o.x, p.y - o.y);
+          if (was > 0) this.zoomAt(is / was, (p.x + o.x) / 2 - r.left, (p.y + o.y) / 2 - r.top);
+        }
+        on.set(p.id, { x: p.x, y: p.y });
+        this.moved();
+      },
+    });
+    this.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      this.zoomAt(Math.exp(-e.deltaY * 0.0014), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+  }
+}

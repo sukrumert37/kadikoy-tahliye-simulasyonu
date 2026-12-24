@@ -43,6 +43,26 @@ describe('simülasyon', () => {
     expect(run(s, 5).counts().arrived).toBe(2);
   });
 
+  it('başa alınca aynı sonucu verir', () => {
+    const s = new Simulation(line(), { count: 10, seed: 8 }), first = s.forecast();
+    run(s, 7);
+    s.reset();
+    expect(s.time).toBe(0);
+    expect(s.counts().arrived).toBe(0);
+    expect(s.forecast()).toEqual(first);
+  });
+
+  it('enkaz kavşağı örtse de içindeki kişi yürüyüp çıkar, arkasındaki içinden geçemez', () => {
+    const m = (x: number) => tinyMap({ nodes: [[0, 0], [300, 0], [-200, 0], [0, 200]], edges: [[0, 1], [0, 2], [0, 3]], homes: [[x, 0]], areas: [[1]] });
+    const inside = new Simulation(m(-5), { count: 2, seed: 4 }), behind = new Simulation(m(-100), { count: 2, seed: 4 });
+    for (const s of [inside, behind]) s.setClosures([{ x: 0, y: 0, r: 15 }], []);
+    const f = inside.forecast();
+    run(inside, 5);
+    expect(inside.counts().arrived).toBe(2);
+    f.forEach((t, i) => expect(inside.arrival[i]).toBeCloseTo(t, 6));
+    expect(behind.counts().trapped).toBe(2);
+  });
+
   it('bütün alanlar kapalıyken çökmez, kimse ulaşamaz', () => {
     const s = new Simulation(line(), { count: 4, seed: 5 });
     s.setClosures([], [0]);

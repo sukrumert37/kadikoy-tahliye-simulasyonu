@@ -1,0 +1,33 @@
+import type { Simulation } from '../sim/simulation';
+import type { Debris } from '../sim/types';
+
+export type Look = 'maket' | 'uydu';
+
+/** Haritayı çizen iki yüzün ortak dili: CityScene (3B) ve FlatView (2B, eski cihazlar). Koordinatlar metre. */
+export interface MapView {
+  readonly canvas: HTMLCanvasElement;
+  resize(w: number, h: number): void;
+  home(): void;
+  zoom(factor: number): void;
+  turn(rad: number): void;
+  setLook(look: Look): void;
+  setClosures(debris: Debris[], closed: Set<number>): void;
+  /** null: kişiler gizlenir. */
+  setPeople(sim: Simulation | null): void;
+  /** Evden toplanma alanına çizilecek yol [x0, y0, x1, y1, …]; null: çizgi yok. */
+  setRoute(pts: number[] | null): void;
+  /** Verilen noktaların hepsini kadraja alır. */
+  show(pts: number[]): void;
+  /** Ekran noktasının (0..1) haritadaki karşılığı; harita dışındaysa null. */
+  pick(x: number, y: number): [number, number] | null;
+  /** Harita noktasının ekrandaki yeri (0..1) ve bakış uzaklığı. */
+  project(x: number, y: number, height: number): [number, number, number];
+  /** Bir şey değiştiyse çizer; çizdiyse true döner. */
+  frame(now: number): boolean;
+  dispose(): void;
+}
+
+/** Kişi renkleri: binada, yolda, mahsur, alanda. Renk körlüğü sınamasından geçti. */
+export const PHASE_COLORS = ['#4d5a63', '#f05a00', '#6d2fd8', '#00703c'];
+
+export const ROUTE_COLOR = '#f05a00';

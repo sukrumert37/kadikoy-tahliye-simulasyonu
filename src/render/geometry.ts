@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import type { Edge } from '../sim/graph';
-import type { MapData } from '../sim/types';
+import { pointAt, type Edge } from '../sim/graph';
 
 /** Harita (x doğu, y kuzey) → sahne (x, yukarı, −z kuzey). */
-const ring = (dm: number[]) => {
+export const ring = (dm: number[]) => {
   const p: THREE.Vector2[] = [];
   for (let i = 0; i < dm.length; i += 2) p.push(new THREE.Vector2(dm[i] / 10, dm[i + 1] / 10));
   if (THREE.ShapeUtils.isClockWise(p)) p.reverse();
@@ -40,18 +39,11 @@ export function skirts(polys: number[][], top: number, bottom: number): THREE.Bu
   return g;
 }
 
-export function roadRibbons(edges: Edge[]): THREE.BufferGeometry {
+export function roadRibbons(edges: Edge[], extra = 0): THREE.BufferGeometry {
   const pos: number[] = [];
   for (const e of edges) {
-    const h = e.width / 2, n = e.cum.length;
-    for (let k = 0; k + 1 < n; k++) {
-      const x = e.pts[2 * k], y = e.pts[2 * k + 1], X = e.pts[2 * k + 2], Y = e.pts[2 * k + 3];
-      const L = Math.hypot(X - x, Y - y);
-      if (!L) continue;
-      const nx = (-(Y - y) / L) * h, ny = ((X - x) / L) * h;
-      pos.push(x - nx, 0, -(y - ny), X - nx, 0, -(Y - ny), X + nx, 0, -(Y + ny));
-      pos.push(x - nx, 0, -(y - ny), X + nx, 0, -(Y + ny), x + nx, 0, -(y + ny));
-    }
+    const h = (e.width + extra) / 2, n = e.cum.length;
+    for (let k = 0; k + 1 < n; k++) quad(pos, e.pts[2 * k], e.pts[2 * k + 1], e.pts[2 * k + 2], e.pts[2 * k + 3], 2 * h);
     if (e.width < 4) continue;
     for (let k = 0; k < n; k++) { // köşelerde boşluk kalmasın
       const x = e.pts[2 * k], y = e.pts[2 * k + 1];
@@ -64,29 +56,55 @@ export function roadRibbons(edges: Edge[]): THREE.BufferGeometry {
   return geometry(pos);
 }
 
-export function buildingMesh(map: MapData): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [];
-  const wall = new THREE.Color(), roof = new THREE.Color();
-  map.buildings.forEach(([hdm, , housing, dm, holes], bi) => {
-    const p = ring(dm), h = hdm / 10;
-    const inner = holes.map((q) => ring(q).reverse());
-    const tone = 0.9 + (((bi * 7919) % 100) / 100) * 0.1;
-    wall.set(housing ? '#f3f2ee' : '#dfe4e6').multiplyScalar(tone);
-    roof.set(housing ? '#fbfaf7' : '#e9edee').multiplyScalar(tone);
-    for (const line of [p, ...inner]) line.forEach((a, i) => {
-      const b = line[(i + 1) % line.length];
-      const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const nx = (b.y - a.y) / L, nz = (b.x - a.x) / L;
-      pos.push(a.x, 0, -a.y, b.x, 0, -b.y, b.x, h, -b.y, a.x, 0, -a.y, b.x, h, -b.y, a.x, h, -a.y);
-      for (let k = 0; k < 6; k++) { nor.push(nx, 0, nz); col.push(wall.r, wall.g, wall.b); }
-    });
-    const all = [...p, ...inner.flat()];
-    for (const tri of THREE.ShapeUtils.triangulateShape(p, inner)) {
-      for (const k of tri) { pos.push(all[k].x, h, -all[k].y); nor.push(0, 1, 0); col.push(roof.r, roof.g, roof.b); }
+/** Yol boyunca kesik çizgi. */
+export function dashes(edges: Edge[], every: number, length: number, width: number): THREE.BufferGeometry {
+  const pos: number[] = [], a = [0, 0], b = [0, 0];
+  for (const e of edges) {
+    for (let s = every / 2; s + length < e.len; s += every) {
+      pointAt(e, s, a);
+      pointAt(e, s + length, b);
+      quad(pos, a[0], a[1], b[0], b[1], width);
     }
-  });
-  const g = geometry(pos);
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+  return geometry(pos);
+}
+
+/** Yaya geçidi çizgileri: yola paralel şeritler, yol boyunca enine dizilir. */
+export function zebras(crossings: number[][]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const [xd, yd, deg, wd] of crossings) {
+    const x = xd / 10, y = yd / 10, w = wd / 10, t = (deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    for (let o = -w / 2 + 0.7; o < w / 2 - 0.3; o += 1.25) {
+      quad(pos, x - s * o - c * 1.6, y + c * o - s * 1.6, x - s * o + c * 1.6, y + c * o + s * 1.6, 0.65);
+    }
+  }
+  return geometry(pos);
+}
+
+export function ribbons(lines: number[][], width: number, offset = 0): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const dm of lines) {
+    for (let k = 0; k + 3 < dm.length; k += 2) {
+      const x = dm[k] / 10, y = dm[k + 1] / 10, X = dm[k + 2] / 10, Y = dm[k + 3] / 10, L = Math.hypot(X - x, Y - y) || 1;
+      const ox = (-(Y - y) / L) * offset, oy = ((X - x) / L) * offset;
+      quad(pos, x + ox, y + oy, X + ox, Y + oy, width);
+    }
+  }
+  return geometry(pos);
+}
+
+function quad(pos: number[], x: number, y: number, X: number, Y: number, width: number): void {
+  const L = Math.hypot(X - x, Y - y);
+  if (!L) return;
+  const nx = (-(Y - y) / L) * (width / 2), ny = ((X - x) / L) * (width / 2);
+  pos.push(x - nx, 0, -(y - ny), X - nx, 0, -(Y - ny), X + nx, 0, -(Y + ny));
+  pos.push(x - nx, 0, -(y - ny), X + nx, 0, -(Y + ny), x + nx, 0, -(y + ny));
+}
+
+/** Uydu resminin çerçeveye oturması için doku koordinatları. */
+export function photoUV(g: THREE.BufferGeometry, [x0, y0, x1, y1]: number[]): THREE.BufferGeometry {
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) - x0) / (x1 - x0); uv[2 * i + 1] = (-p.getZ(i) - y0) / (y1 - y0); }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }

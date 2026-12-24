@@ -38,9 +38,10 @@ export function buildGraph(map: MapData): Graph {
 
 export interface EdgeHit { edge: number; s: number; dist: number; x: number; y: number }
 
-export function nearestEdge(g: Graph, x: number, y: number): EdgeHit {
+export function nearestEdge(g: Graph, x: number, y: number, usable: (e: Edge) => boolean = () => true): EdgeHit {
   const best: EdgeHit = { edge: -1, s: 0, dist: Infinity, x, y };
   g.edges.forEach((e, i) => {
+    if (!usable(e)) return;
     for (let k = 0; k + 1 < e.cum.length; k++) {
       const ax = e.pts[2 * k], ay = e.pts[2 * k + 1];
       const dx = e.pts[2 * k + 2] - ax, dy = e.pts[2 * k + 3] - ay;

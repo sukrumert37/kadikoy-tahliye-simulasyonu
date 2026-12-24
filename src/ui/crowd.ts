@@ -15,16 +15,19 @@ export class Crowd {
   constructor(host: HTMLElement, private readonly total: number) {
     host.innerHTML = `<div class="figures" aria-hidden="true">${PERSON.repeat(FIGURES)}</div>
       <dl>${STATES.map(([k, name]) => `<div><dt>${PERSON.replace('person', `person ${k}`)}${name}</dt><dd></dd></div>`).join('')}</dl>`;
-    this.figures = [...host.querySelectorAll('.figures svg')];
-    this.nums = [...host.querySelectorAll<HTMLElement>('dd')];
+    this.figures = Array.from(host.querySelectorAll('.figures svg'));
+    this.nums = Array.from(host.querySelectorAll<HTMLElement>('dd'));
   }
 
   update(c: Counts): void {
     const per = this.total / FIGURES;
     // Sınırlar yuvarlanır; mahsur kalan tek kişi bile en az bir figürle görünür.
-    const trapped = c.trapped ? Math.max(1, Math.round(c.trapped / per)) : 0;
-    const arrived = Math.min(FIGURES - trapped, Math.floor(c.arrived / per + 1e-9));
-    const walking = Math.min(FIGURES - trapped - arrived, c.waiting ? Math.round(c.walking / per) : FIGURES);
+    let trapped = c.trapped ? Math.max(1, Math.round(c.trapped / per)) : 0;
+    let arrived = Math.min(FIGURES - trapped, Math.floor(c.arrived / per + 1e-9));
+    const rest = FIGURES - trapped - arrived;
+    // Yürüyen kalmadıysa artan figür "yolda" görünmesin; varan ya da mahsur sayılır.
+    const walking = c.waiting ? Math.min(rest, Math.round(c.walking / per)) : c.walking ? rest : 0;
+    if (!c.waiting && !c.walking) { if (c.arrived >= per) arrived += rest; else trapped += rest; }
     this.figures.forEach((f, i) => f.setAttribute('class', `person ${i < arrived ? 'arrived' : i < arrived + walking ? 'walking' : i < arrived + walking + trapped ? 'trapped' : 'waiting'}`));
     STATES.forEach(([k], i) => { this.nums[i].textContent = count(c[k]); });
   }

@@ -1,4 +1,5 @@
 import { clock } from './format';
+import { onResize } from './resize';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag: string, attrs: Record<string, string | number>, text?: string) => {
@@ -26,7 +27,7 @@ export class EvacuationChart {
     this.tip.className = 'chartTip';
     this.tip.hidden = true;
     host.append(this.key, this.svg, this.tip);
-    new ResizeObserver(() => this.draw()).observe(host);
+    onResize(host, () => this.draw());
     this.svg.addEventListener('pointermove', (e) => {
       const r = this.svg.getBoundingClientRect();
       const t = ((e.clientX - r.left - 42) / (r.width - 54)) * this.maxT;
@@ -41,7 +42,7 @@ export class EvacuationChart {
     this.base = sort(base);
     this.now = sort(now);
     this.changed = changed;
-    const end = Math.max(this.base.at(-1) ?? 0, this.now.at(-1) ?? 0);
+    const end = Math.max(this.base[this.base.length - 1] ?? 0, this.now[this.now.length - 1] ?? 0);
     this.maxT = Math.min(3600, Math.max(600, Math.ceil(end / 300) * 300));
     this.key.hidden = !changed;
     this.svg.setAttribute('aria-label', `Tahliye eğrisi. Engelsiz: 5. dakikada %${this.share(this.base, 300)}, 10. dakikada %${this.share(this.base, 600)}. Bu senaryo: 5. dakikada %${this.share(this.now, 300)}, 10. dakikada %${this.share(this.now, 600)}.`);
@@ -67,7 +68,7 @@ export class EvacuationChart {
     const y = (p: number) => T + (1 - p / 100) * (H - T - B);
     this.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     this.svg.setAttribute('height', String(H));
-    this.svg.replaceChildren();
+    this.svg.textContent = '';
     for (const p of [0, 50, 100]) {
       this.svg.append(el('line', { x1: L, x2: W - R, y1: y(p), y2: y(p), class: 'grid' }), el('text', { x: L - 6, y: y(p) + 4, 'text-anchor': 'end' }, `%${p}`));
     }

@@ -1,19 +1,25 @@
 /** tools/build_data.py çıktısı. Bütün koordinatlar desimetre: x doğu, y kuzey. */
 export interface MapData {
-  meta: { place: string; date: string; bounds: number[]; buildings: number; buildingsWithLevels: number };
+  /** origin: [enlem, boylam] (0,0) noktası; perDegree: [bir derece boylam, bir derece enlem] metre */
+  meta: { place: string; date: string; bounds: number[]; origin: number[]; perDegree: number[]; buildings: number; buildingsWithLevels: number };
   names: string[];
   nodes: number[];
   /** [başlangıç düğümü, bitiş düğümü, sınıf 0-7, genişlik, ad indeksi, noktalar] */
   edges: [number, number, number, number, number, number[]][];
-  /** [yükseklik, kat × 10, konut mu, dış çizgi, avlular] */
-  buildings: [number, number, number, number[], number[][]][];
+  /** [yükseklik, kat × 10, konut mu, dış çizgi, avlular, çatı (0 düz, 1 kiremit, 2 cami), uydudaki çatı rengi, duvar türleri] */
+  buildings: [number, number, number, number[], number[][], number, number, string][];
   land: number[][];
   /** [0 park, 1 spor sahası; noktalar] */
   greens: [number, number[]][];
   water: number[][];
   plazas: number[][];
   areas: AreaData[];
-  places: [string, number, number][];
+  /** [ad, x, y, tür: 0 semt, 1 tanınan yer, 2 hastane, 3 itfaiye] */
+  places: [string, number, number, number][];
+  trees: number[];
+  rails: number[][];
+  /** [x, y, yolun açısı (derece), yol genişliği] */
+  crossings: number[][];
 }
 
 export interface AreaData {
@@ -21,6 +27,8 @@ export interface AreaData {
   kind: string;
   m2: number;
   coastal: boolean;
+  /** Zeminin deniz seviyesinden yüksekliği (m), uydu radarından; birkaç metre yanılabilir */
+  elev: number;
   c: number[];
   /** Alana giriş sayılan yol düğümleri */
   src: number[];

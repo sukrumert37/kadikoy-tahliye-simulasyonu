@@ -1,6 +1,6 @@
 import { blockIntervals, buildGraph, nearestEdge, pointAt, type Graph } from './graph';
 import { normal, pointInside, polygonArea, rng } from './random';
-import { computeRouting, type Routing } from './routing';
+import { computeRouting, exitFrom, type Exit, type Routing } from './routing';
 import type { Blocks, Debris, MapData } from './types';
 
 export const enum Phase { Waiting, Walking, Trapped, Arrived }
@@ -38,7 +38,9 @@ export class Simulation {
   private readonly prep: Float64Array;
   private readonly spotX: Float64Array;
   private readonly spotY: Float64Array;
-  private blocks: Blocks = new Map();
+  private readonly start: { edge: Int32Array; s: Float64Array; prep: Float64Array };
+  /** Enkazın kapattığı yol kısımları */
+  blocks: Blocks = new Map();
   private routing: Routing;
 
   constructor(private readonly map: MapData, opts: { count: number; seed: number }) {
@@ -51,6 +53,7 @@ export class Simulation {
     this.edge = new Int32Array(n);
     this.arrivedArea = new Int32Array(n).fill(-1);
     this.populate(opts.seed);
+    this.start = { edge: this.edge.slice(), s: this.s.slice(), prep: this.prep.slice() };
     this.routing = this.route([]);
   }
 
@@ -78,6 +81,16 @@ export class Simulation {
     }
   }
 
+  /** Aynı kişilerle başa döner; kapanmalar korunur. */
+  reset(): void {
+    this.time = 0;
+    this.edge.set(this.start.edge);
+    this.s.set(this.start.s);
+    this.prep.set(this.start.prep);
+    this.arrival.fill(Infinity);
+    this.arrivedArea.fill(-1);
+  }
+
   private route(closedAreas: number[]): Routing {
     return computeRouting(this.graph, this.map.areas.map((a, i) => (closedAreas.includes(i) ? [] : a.src)), this.blocks);
   }
@@ -87,20 +100,8 @@ export class Simulation {
     this.routing = this.route(closedAreas);
   }
 
-  /**
-   * Bulunduğu yol parçasından en ucuz çıkış: yön (-1 başa, +1 sona, 0 yol yok) ve etkin uzaklık.
-   * Araya giren enkaz geçilmez; enkazın içindeki kişi iki yöne de çıkabilir.
-   */
-  private exit(i: number): { dir: number; cost: number } {
-    const e = this.graph.edges[this.edge[i]], s = this.s[i];
-    let toU = s * e.factor + this.routing.cost[e.u];
-    let toV = (e.len - s) * e.factor + this.routing.cost[e.v];
-    for (const [a, b] of this.blocks.get(this.edge[i]) ?? []) {
-      if (b < s) toU = Infinity;
-      if (a > s) toV = Infinity;
-    }
-    if (toU === Infinity && toV === Infinity) return { dir: 0, cost: Infinity };
-    return toU <= toV ? { dir: -1, cost: toU } : { dir: 1, cost: toV };
+  private exit(i: number): Exit {
+    return exitFrom(this.graph, this.routing, this.blocks, this.edge[i], this.s[i]);
   }
 
   step(dt: number): void {
