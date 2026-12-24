@@ -59,8 +59,9 @@ export class Labels {
   place(view: MapView, w: number, h: number): void {
     const taken: number[][] = [];
     const put = (l: Label, always: boolean) => {
-      const [px, py, d] = view.project(l.x, l.y, l.up), x = px * w, y = py * h;
+      const [px, py, d] = view.project(l.x, l.y, l.up), y = py * h;
       if (!l.w) l.w = l.el.offsetWidth;
+      const x = Math.min(w - l.w / 2 - 4, Math.max(l.w / 2 + 4, px * w)); // kenarda yazı kesilmesin
       const box = [x - l.w / 2 - 4, y - 24, x + l.w / 2 + 4, y + 2];
       const show = d < Infinity && px > 0 && px < 1 && py > 0 && py < 1
         && (always || !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]));

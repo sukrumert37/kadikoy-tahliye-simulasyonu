@@ -40,6 +40,14 @@ async function check({ name, viewport, touch = false, old = false }) {
   const state = (f) => page.evaluate(f);
   assert.equal(await state(() => window.__sim.view.constructor.name.length > 0 && document.getElementById('turn').hidden), old, 'eski telefonda 2B, ötekilerde 3B açılmalı');
   await shot('1-acilis');
+  // Haritanın üstündeki her düğme bütünüyle görünmeli ve dokunulabilmeli
+  const blocked = () => state(() => Array.from(document.querySelectorAll('#transport button, #camera button, #looks button, #tabs button')).filter((b) => {
+    const r = b.getBoundingClientRect();
+    if (!r.width) return false;
+    return ![[r.left + 3, r.top + 6], [r.right - 3, r.bottom - 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]].every(([x, y]) => b.contains(document.elementFromPoint(x, y)))
+      || b.scrollWidth > b.clientWidth + 1 || r.height < 40;
+  }).map((b) => b.textContent.trim() || b.id));
+  assert.deepEqual(await blocked(), [], 'kapanan ya da kesilen düğme var');
   const before = await text('result');
   assert.match(before, /dk/);
 
