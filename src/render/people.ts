@@ -2,9 +2,6 @@ import * as THREE from 'three';
 import { Phase, type Simulation } from '../sim/simulation';
 import { PHASE_COLORS } from './view';
 
-
-
-
 const vertex = /* glsl */ `
   attribute vec3 tint;
   attribute float big;
@@ -75,7 +72,7 @@ export class People {
       position.setXYZ(i, this.p[0], 0, -this.p[1]);
       const ph = sim.phase(i), c = this.colors[ph];
       tint.setXYZ(i, c.r, c.g, c.b);
-      big.setX(i, ph === Phase.Trapped ? 1.35 : 1);
+      big.setX(i, ph === Phase.Trapped ? 1.35 : ph === Phase.Waiting ? 0.6 : 1); // binadakiler haritayı örtmesin
     }
     position.needsUpdate = tint.needsUpdate = big.needsUpdate = true;
   }

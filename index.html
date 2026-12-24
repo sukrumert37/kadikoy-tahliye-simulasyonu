@@ -16,6 +16,7 @@
   <div id="looks" role="group" aria-label="Harita görünümü">
     <button id="maket">Maket</button><button id="uydu">Uydu</button>
   </div>
+  <div id="legend" hidden></div>
   <div id="camera" role="group" aria-label="Haritayı oynat">
     <button id="zoomIn" aria-label="Yakınlaş">+</button>
     <button id="zoomOut" aria-label="Uzaklaş">−</button>
@@ -54,9 +55,14 @@
       <p>Haritada bir yola dokun, oraya enkaz düşsün. Enkaza yeniden dokunursan kalkar. Yeşil tabelaya dokunursan o alan kapanır.</p>
       <div class="row">
         <button id="random">10 rastgele enkaz</button>
-        <button id="coast" aria-pressed="false">Kıyıyı kapat</button>
+        <button id="coast" aria-pressed="false">Alçak alanları kapat</button>
       </div>
-      <p class="small">“Kıyıyı kapat”, deniz kenarındaki ve 10 metreden alçaktaki alanları devre dışı bırakır. Kuvvetli depremden sonra deniz kabarırsa bu alanlar güvenli olmayabilir.</p>
+      <p class="small">“Alçak alanları kapat”, denizden 10 metreden az yüksek alanları devre dışı bırakır. Kuvvetli depremden sonra deniz kabarırsa bu alanları su basabilir.</p>
+    </section>
+    <section>
+      <h2>Haritayı renklendir</h2>
+      <div id="layers" class="choice" role="group" aria-label="Haritayı renklendir"></div>
+      <p class="small">“Yürüme süresi” bıraktığın enkaza göre değişir. “Dar sokaklar”, iki yandaki binaların yüksekliğini yolun genişliğiyle karşılaştırır.</p>
     </section>
     <section>
       <h2>Toplanma alanları</h2>
@@ -66,7 +72,7 @@
       <h2>Neye güvenebilirsin, neye güvenemezsin</h2>
       <p id="source"></p>
       <p id="facts"></p>
-      <p class="small">Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a>. Uydu görüntüsü ve yükseklik: Copernicus Sentinel-2 (2026 yazı) ve Copernicus DEM verisinden üretildi.</p>
+      <p class="small">Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a>. Uydu görüntüsü ve yükseklik: Copernicus Sentinel-2 (haziran-eylül 2026, 37 kare) ve Copernicus DEM verisinden üretildi.</p>
     </section>
   </div>
 
@@ -84,11 +90,15 @@
     <div id="planBody" hidden>
       <section>
         <p id="planCoast" class="warn" hidden></p>
+        <h2 id="planWhyHead"></h2>
+        <ul id="planWhy" class="why"></ul>
+        <p><button id="planAuto" class="link" hidden>Önerilen alana dön</button></p>
         <h2>Yol</h2>
         <p id="planWay"></p>
         <p id="planWheel" class="small" hidden>Bu yol merdivenden geçmez. Kaldırım yüksekliği ve eğim haritada olmadığı için yolu önceden bir kez deneyin.</p>
         <h2>Oraya gidilemezse</h2>
         <p id="planSpare"></p>
+        <p class="small">Başka bir alanın yolunu görmek için haritadaki yeşil tabelasına dokun.</p>
         <p id="planScene" class="small" hidden>Simülasyon sekmesinde bıraktığın enkaz ve kapattığın alanlar bu yolu da etkiliyor.</p>
       </section>
       <section>
@@ -96,7 +106,7 @@
       </section>
     </div>
     <section>
-      <p class="small">Süreler hasarsız yollara göre yaklaşıktır. Yolu bugünden ailenle bir kez yürü.</p>
+      <p class="small">Süreler hasarsız yollara göre yaklaşıktır. Yolu bugünden ailenle bir kez yürü ve <a href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi" target="_blank" rel="noopener">resmî alanını e-Devlet’ten doğrula</a>.</p>
     </section>
   </div>
 
@@ -116,23 +126,33 @@
       <h2>Sarsıntı durunca</h2>
       <ol>
         <li>Önce kendini, sonra yanındakileri kontrol et.</li>
-        <li>Gazı, suyu ve elektriği kapat. Gaz kokusu varsa hiçbir elektrik düğmesine dokunma, ateş yakma.</li>
+        <li>Gazı, suyu ve elektriği kapat. Gaz kokusu varsa vanayı kapat, kapıyı pencereyi aç ve hemen çık; hiçbir elektrik düğmesine dokunma, ateş yakma.</li>
         <li>Ayakkabını giy, çantanı al, merdivenden in. Asansöre binme.</li>
         <li>Binalardan uzak durarak toplanma alanına yürü. Yollar ambulans ve itfaiyeye kalsın diye araca binme.</li>
         <li>Telefonu yalnızca acil durum için kullan, ailene mesaj yaz.</li>
         <li>Artçı sarsıntı olabilir. Hasarlı binaya girme.</li>
       </ol>
       <h2>Deniz kenarındaysan</h2>
-      <p>Kuvvetli ya da uzun bir sarsıntı hissettiysen uyarı bekleme, hemen denizden ve dereden uzağa, yükseğe yürü. Resmî açıklama gelene kadar kıyıya dönme.</p>
+      <p>Kuvvetli ya da uzun bir sarsıntı hissettiysen uyarı bekleme, hemen denizden ve dereden uzağa, yükseğe yürü. Deniz birkaç kez, saatler arayla kabarabilir; ilk dalga en büyüğü olmayabilir. Resmî açıklama gelene kadar kıyıya dönme.</p>
       <h2>Enkaz altında kalırsan</h2>
       <p>Gücünü koru, tozdan ağzını ve burnunu kapat. Sürekli bağırmak yerine düdük çal ya da boruya, duvara aralıklarla vur. Ateş yakma.</p>
     </section>
     <section>
       <h2>Afet çantası</h2>
       <ul id="bag"></ul>
-      <p class="small">İşaretlerin bu cihazda kalır.</p>
+      <p class="small">Suyu, yiyeceği, ilaçları ve pilleri altı ayda bir kontrol et. İşaretlerin bu cihazda kalır.</p>
     </section>
-    <section id="guideSource"></section>
+    <section id="guideSource">
+      <h2>Bu bilgiler nereden?</h2>
+      <p>Buradaki öneriler resmî kaynakların kısaltılmış hâlidir. Tamamını internet varken oku:</p>
+      <ul class="links">
+        <li><a href="https://www.afad.gov.tr/deprem-aninda-neler-yapmalisiniz" target="_blank" rel="noopener">AFAD: deprem anında yapılacaklar</a></li>
+        <li><a href="https://www.afad.gov.tr/deprem-oncesi-ani-ve-sonrasi-onlemini-al-guvende-kal" target="_blank" rel="noopener">AFAD: deprem öncesi, anı ve sonrası</a></li>
+        <li><a href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi" target="_blank" rel="noopener">e-Devlet: AFAD hizmetleri ve toplanma alanı sorgulama</a></li>
+        <li><a href="https://www.kadikoy.gov.tr/afad-toplanma-alanlari" target="_blank" rel="noopener">Kadıköy Kaymakamlığı: toplanma alanları listesi</a></li>
+        <li><a href="https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari" target="_blank" rel="noopener">İBB: ilçe tsunami kitapçıkları ve tahliye haritaları</a></li>
+      </ul>
+    </section>
   </div>
 </aside>
 <script type="module" src="/src/main.ts"></script>

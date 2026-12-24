@@ -16,7 +16,7 @@ const ROOFS = ['#dcdfdb', '#d3d7d4', '#e4e5e0'];
 /** Büyüyen, sıkı paketli köşe dizisi: eski telefonlarda bellek yükü düşük kalır. */
 class Writer {
   n = 0;
-  private cap = 1 << 18;
+  private cap = 1 << 15;
   pos = new Float32Array(this.cap * 3);
   nor = new Int8Array(this.cap * 4);
   maket = new Uint8Array(this.cap * 4);
@@ -90,9 +90,20 @@ function box(p: THREE.Vector2[]) {
   return best;
 }
 
-export function buildingGeometry(map: MapData): THREE.BufferGeometry {
+/** Binalar kare kare ayrı parçalardır: ekranda görünmeyen parça çizilmez, yakından bakarken telefon rahatlar. */
+export function buildingTiles(map: MapData, size = 550): THREE.BufferGeometry[] {
+  const tiles = new Map<string, number[]>();
+  map.buildings.forEach((b, i) => {
+    const key = `${Math.floor(b[3][0] / 10 / size)},${Math.floor(b[3][1] / 10 / size)}`;
+    (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i);
+  });
+  return Array.from(tiles.values()).map((list) => buildingGeometry(map, list));
+}
+
+function buildingGeometry(map: MapData, list: number[]): THREE.BufferGeometry {
   const w = new Writer();
-  map.buildings.forEach(([hdm, , housing, dm, holes, roof, photo, kinds], bi) => {
+  list.forEach((bi) => {
+    const [hdm, , housing, dm, holes, roof, photo, kinds] = map.buildings[bi];
     const p = ring(dm), h = hdm / 10, area = polygonArea(dm) / 100;
     const inner = holes.map((q) => ring(q).reverse());
     const seed = (bi * 7919) % 256;

@@ -166,6 +166,11 @@ export class Simulation {
       this.arrival[i] < Infinity ? this.arrival[i] : this.time + this.prep[i] + this.exit(i).cost / this.speed[i]);
   }
 
+  /** Yolun ortasından en yakın açık alana yürüme süresi (sn); ulaşılamıyorsa Infinity. */
+  walkFrom(edge: number): number {
+    return exitFrom(this.graph, this.routing, this.blocks, edge, this.graph.edges[edge].len / 2).cost / SPEED.mean;
+  }
+
   /** Çizim konumu (m). Varanlar girişten alanın içindeki yerlerine yürür. */
   position(i: number, out: number[]): void {
     pointAt(this.graph.edges[this.edge[i]], this.s[i], out);

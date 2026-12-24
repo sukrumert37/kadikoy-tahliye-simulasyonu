@@ -48,6 +48,13 @@ async function check({ name, viewport, touch = false, old = false }) {
       || b.scrollWidth > b.clientWidth + 1 || r.height < 40;
   }).map((b) => b.textContent.trim() || b.id));
   assert.deepEqual(await blocked(), [], 'kapanan ya da kesilen düğme var');
+  // Haritanın üstündeki kutular düğmelerin altına girmemeli
+  const clash = () => state(() => {
+    const box = (e) => e.getBoundingClientRect(), hit = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const over = ['#hint', '#legend'].map((q) => document.querySelector(q)), under = ['#looks', '#camera', '#transport'].map((q) => document.querySelector(q));
+    return over.reduce((l, o) => l.concat(under.filter((u) => hit(box(o), box(u))).map((u) => `${o.id}-${u.id}`)), hit(box(over[0]), box(over[1])) ? ['hint-legend'] : []);
+  });
+  assert.deepEqual(await clash(), [], 'harita üstündeki kutular çakışıyor');
   const before = await text('result');
   assert.match(before, /dk/);
 
@@ -55,10 +62,12 @@ async function check({ name, viewport, touch = false, old = false }) {
   const road = (near) => page.evaluate((n) => {
     const { sim, view } = window.__sim, r = document.getElementById('view').getBoundingClientRect();
     let best = null;
+    const signs = Array.from(document.querySelectorAll('.sign'), (s) => s.getBoundingClientRect());
+    const free = (X, Y) => signs.every((s) => X < s.left - 18 || X > s.right + 18 || Y < s.top - 18 || Y > s.bottom + 18); // parmak yandaki tabelaya değmesin
     for (const e of sim.graph.edges) {
       if (e.cls > 2) continue;
       const [x, y] = view.project(e.pts[0], e.pts[1], 0), d = Math.hypot(x - n[0], y - n[1]), X = r.left + x * r.width, Y = r.top + y * r.height;
-      if ((!best || d < best.d) && document.elementFromPoint(X, Y)?.tagName === 'CANVAS') best = { d, x: X, y: Y };
+      if ((!best || d < best.d) && free(X, Y) && document.elementFromPoint(X, Y)?.tagName === 'CANVAS') best = { d, x: X, y: Y };
     }
     return best;
   }, near);
@@ -94,6 +103,18 @@ async function check({ name, viewport, touch = false, old = false }) {
   await page.click('#clear');
   assert.equal(await text('result'), before, 'temizleyince ilk sonuca dönmeli');
 
+  // Haritayı renklendirme
+  for (const [layer, rows] of [['time', 5], ['risk', 3], ['low', 1]]) {
+    await page.click(`#layers [data-layer=${layer}]`);
+    assert.equal(await page.locator('#legend span').count(), rows, `${layer} açıklaması`);
+    assert.equal(await page.isVisible('#legend'), true);
+    assert.deepEqual(await clash(), [], `${layer} açıklaması düğmelerle çakışıyor`);
+    await settle(300);
+    if (layer !== 'low') await shot(`2-katman-${layer}`);
+  }
+  await page.click('#layers [data-layer=low]');
+  assert.equal(await page.isHidden('#legend'), true, 'ikinci basışta renklendirme kapanmalı');
+
   // Görünümler
   await page.click('#uydu'); await settle();
   await shot('3-uydu');
@@ -110,6 +131,12 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.match(byGps, /.+, evinden yürüyerek yaklaşık \d+\sdk/);
   assert.equal(await state(() => window.__sim.plan.risky(window.__sim.plan.chosen)), false, 'önce denizden uzak alan önerilmeli');
   await shot('4-plan');
+  assert.ok(await page.locator('#planWhy li').count() >= 4, 'önerinin nedenleri yazmalı');
+  assert.equal(await page.isHidden('#planAuto'), true);
+  await state(() => { const signs = document.querySelectorAll('.sign'); signs[(window.__sim.plan.chosen + 5) % signs.length].click(); });
+  assert.notEqual(await text('planResult'), byGps, 'tabelaya dokununca o alanın yolu gelmeli');
+  await page.click('#planAuto');
+  assert.equal(await text('planResult'), byGps, 'öneriye geri dönmeli');
   if (out && viewport.width < 760) await page.screenshot({ path: `${out}/${name}-4-plan-tam.png`, fullPage: true });
   await page.evaluate(() => window.scrollTo(0, 0));
   await tap(await road([0.5, 0.35]));

@@ -1,13 +1,13 @@
 import type { Graph } from '../sim/graph';
-import { planRoute, WALKERS, type Plan } from '../sim/plan';
-import type { Blocks, MapData } from '../sim/types';
+import { advise, PER_PERSON, unsafe, WALKERS, type Advice, type Plan } from '../sim/plan';
+import { elevation, inLow } from '../sim/terrain';
+import type { AreaData, Blocks, MapData } from '../sim/types';
 import { about, count } from './format';
 import { memory } from './memory';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const meters = (m: number) => `${count(Math.max(10, Math.round(m / 10) * 10))}\u00a0m`;
-/** Rakımı bundan az olan alanlar deniz kabarmasında su altında kalabilecek kadar alçak sayılır. */
-const LOW = 10;
+const NOTHING: Advice = { best: null, spare: null, nearest: null, direct: null };
 
 export interface PlanHooks {
   blocks(): Blocks;
@@ -16,17 +16,19 @@ export interface PlanHooks {
   show(home: [number, number] | null, plan: Plan | null, focus: boolean): void;
 }
 
-/** "Evimin planı" sekmesi: evden, denizden uzak en yakın alana yol, süre ve yedek alan. */
+/** "Evimin planı" sekmesi: evin yerine göre hem yakın hem güvenli alan, nedenleri, yolu ve yedeği. */
 export class PlanPanel {
   home: [number, number] | null = null;
   chosen = -1;
   private walker = 0;
-  private plan: Plan | null = null;
-  private spare: Plan | null = null;
+  /** Haritadan elle seçilen alan; -1 ise öneri gösterilir */
+  private picked = -1;
+  private advice = NOTHING;
 
   constructor(private readonly map: MapData, private readonly graph: Graph, private readonly hooks: PlanHooks) {
-    const saved = (memory.get('ev') ?? '').split(',').map(Number);
-    if (saved.length === 2 && saved.every(isFinite) && this.inside(saved[0], saved[1])) this.home = [saved[0], saved[1]];
+    // Ev, enlem ve boylam olarak saklanır: harita büyüse de yeri kaymaz.
+    const [lat, lon] = (memory.get('evim') ?? '').split(',').map(Number);
+    if (lat && lon) { const p = this.fromEarth(lat, lon); if (this.inside(p[0], p[1])) this.home = p; }
     this.walker = Math.min(WALKERS.length - 1, Number(memory.get('kim')) || 0);
     WALKERS.forEach((w, i) => {
       const b = document.createElement('button');
@@ -36,14 +38,22 @@ export class PlanPanel {
     });
     $('locate').onclick = () => this.locate();
     $('share').onclick = () => { void this.share(); };
-    $('forget').onclick = () => { this.home = null; memory.set('ev', ''); this.update(false); };
+    $('planAuto').onclick = () => { this.picked = -1; this.update(true); };
+    $('forget').onclick = () => { this.home = null; this.picked = -1; memory.set('evim', ''); this.update(false); };
   }
 
-  /** Denize yakın ya da alçaktaki alan: tsunami ihtimalinde güvenli sayılmaz. */
-  risky(area: number): boolean {
-    const a = this.map.areas[area];
-    return a.coastal || a.elev < LOW;
+  private fromEarth(lat: number, lon: number): [number, number] {
+    const { origin, perDegree } = this.map.meta;
+    return [(lon - origin[1]) * perDegree[0], (lat - origin[0]) * perDegree[1]];
   }
+
+  private toEarth(x: number, y: number): [string, string] {
+    const { origin, perDegree } = this.map.meta;
+    return [(origin[0] + y / perDegree[1]).toFixed(5), (origin[1] + x / perDegree[0]).toFixed(5)];
+  }
+
+  /** Deniz kabarırsa güvenli sayılmayacak alan. */
+  risky(area: number): boolean { return unsafe(this.map.areas[area]); }
 
   private inside(x: number, y: number): boolean {
     const [x0, y0, x1, y1] = this.map.meta.bounds.map((v) => v / 10);
@@ -52,38 +62,86 @@ export class PlanPanel {
 
   setHome(x: number, y: number): void {
     this.home = [x, y];
-    memory.set('ev', `${x.toFixed(1)},${y.toFixed(1)}`);
+    this.picked = -1;
+    memory.set('evim', this.toEarth(x, y).join(','));
+    this.update(true);
+  }
+
+  /** Tabelasına dokunulan alanın yolunu gösterir. */
+  pick(area: number): void {
+    if (!this.home) return;
+    this.picked = area;
     this.update(true);
   }
 
   update(focus: boolean): void {
     Array.from($('walkers').children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === this.walker)));
     const home = this.home, closed = this.hooks.closed(), blocks = this.hooks.blocks(), w = WALKERS[this.walker];
-    const find = (open: (a: number) => boolean) => home && planRoute(this.map, this.graph, home[0], home[1], w, blocks, (a) => !closed.has(a) && open(a));
-    const nearest = find(() => true);
-    this.plan = find((a) => !this.risky(a)) ?? nearest;
-    const main = this.plan?.area ?? -1;
-    this.spare = this.plan && (find((a) => a !== main && !this.risky(a)) ?? find((a) => a !== main));
-    this.chosen = main;
+    this.advice = home ? advise(this.map, this.graph, home[0], home[1], w, blocks, (a) => !closed.has(a), this.picked) : NOTHING;
+    const { best, spare } = this.advice, area = best && this.map.areas[best.area];
+    this.chosen = best ? best.area : -1;
+    if (this.chosen !== this.picked) this.picked = -1;
 
-    const { plan, spare } = this, name = (p: Plan) => this.map.areas[p.area].name;
-    $('planResult').textContent = !home ? 'Haritada evine dokun, en yakın toplanma alanına yolunu gör.'
-      : plan ? `${name(plan)}, evinden yürüyerek ${about(plan.seconds)}.` : 'Evinden açık bir toplanma alanına yol kalmadı.';
+    $('planResult').textContent = !home ? 'Haritada evine dokun, sana en uygun toplanma alanını gör.'
+      : best && area ? `${area.name}, evinden yürüyerek ${about(best.seconds)}.` : 'Evinden açık bir toplanma alanına yol kalmadı.';
     $('planBody').hidden = !home;
     if (home) {
-      $('planWay').textContent = plan ? `${meters(plan.meters)}. ${plan.streets.length ? `Geçeceğin yollar: ${plan.streets.join(', ')}.` : ''}`
+      const alert = this.alert(home, best);
+      $('planCoast').textContent = alert;
+      $('planCoast').hidden = !alert;
+      $('planWhyHead').textContent = this.picked < 0 ? 'Neden burası?' : 'Bu alan nasıl?';
+      $('planAuto').hidden = this.picked < 0;
+      $('planWhy').textContent = '';
+      for (const [good, text] of best && area ? this.reasons(home, best, area) : []) {
+        const li = document.createElement('li');
+        li.className = good ? 'ok' : 'mind';
+        li.textContent = text;
+        $('planWhy').append(li);
+      }
+      $('planWhyHead').hidden = !best;
+      $('planWay').textContent = best ? `${meters(best.meters)}. ${best.streets.length ? `Geçeceğin yollar: ${best.streets.join(', ')}.` : ''}`
         : 'Haritadaki enkazı temizle ya da kapattığın alanları aç.';
-      const skipped = plan && nearest && nearest.area !== plan.area;
-      $('planCoast').textContent = !plan ? ''
-        : this.risky(plan.area) ? `Dikkat: ${name(plan)} deniz kenarında ya da alçakta. Kuvvetli depremden sonra deniz kabarabilir; resmî açıklamayı beklemeden içeriye ve yükseğe yürü.`
-          : skipped ? `${name(nearest)} daha yakın (${meters(nearest.meters)}), ama deniz kenarında ya da alçakta. Deniz kabarabileceği için içerideki alan gösteriliyor.` : '';
-      $('planCoast').hidden = !$('planCoast').textContent;
-      $('planSpare').textContent = spare ? `${name(spare)}: ${meters(spare.meters)}, ${about(spare.seconds)}. ${this.risky(spare.area) ? 'Bu alan da deniz kenarında ya da alçakta.' : ''}`
+      $('planSpare').textContent = spare ? `${this.map.areas[spare.area].name}: ${meters(spare.meters)}, ${about(spare.seconds)}. ${this.risky(spare.area) ? 'Dikkat, bu alan alçakta.' : ''}`
         : 'Başka açık alana yol bulunamadı.';
       $('planWheel').hidden = w.stairs;
       $('planScene').hidden = !(blocks.size || closed.size);
     }
-    this.hooks.show(home, plan, focus);
+    this.hooks.show(home, best, focus);
+  }
+
+  /** Evin yerine ve seçilen alana göre en önemli uyarı. */
+  private alert([x, y]: [number, number], best: Plan | null): string {
+    if (best && this.risky(best.area)) return `Dikkat: ${this.map.areas[best.area].name} alçakta. Kuvvetli depremden sonra deniz kabarabilir; resmî açıklamayı beklemeden denizden ve dereden uzağa, yükseğe yürü.`;
+    if (inLow(this.map, x, y)) return `Evin alçak bölgede, denizden yaklaşık ${Math.max(1, elevation(this.map, x, y))}\u00a0m yüksekte. Kuvvetli depremden sonra deniz kabarabilir. Uyarı bekleme, sarsıntı durunca hemen yola çık.`;
+    return '';
+  }
+
+  /** Önerinin gerekçeleri: [olumlu mu, cümle]. */
+  private reasons([x, y]: [number, number], best: Plan, area: AreaData): [boolean, string][] {
+    const { nearest, direct } = this.advice, out: [boolean, string][] = [];
+    if (nearest) {
+      const other = this.map.areas[nearest.area], gap = best.meters - nearest.meters;
+      if (nearest.area === best.area) out.push([true, 'Evine en yakın resmî toplanma alanı.']);
+      else if (this.picked >= 0) out.push([false, `En yakın alan değil: ${other.name} ${meters(gap)} daha yakın.`]);
+      else {
+        const why = unsafe(other) ? 'alçakta, deniz kabarırsa su basabilir' : other.approx ? 'haritadaki yeri kesin değil'
+          : other.m2 < 1000 ? 'çok küçük' : 'yolu daha dar sokaklardan geçiyor';
+        out.push([true, gap < 10 ? `${other.name} da aynı uzaklıkta, ama ${why}.` : `${other.name} ${meters(gap)} daha yakın, ama ${why}.`]);
+      }
+    }
+    out.push(unsafe(area) ? [false, `Alçakta, denizden yaklaşık ${Math.max(1, Math.round(area.elev))}\u00a0m yüksek. Deniz kabarırsa su basabilir.`]
+      : [true, `Denizden yaklaşık ${Math.round(area.elev)}\u00a0m yüksekte, alçak bölgenin dışında.`]);
+    const saved = direct ? best.meters - direct.meters : 0;
+    if (saved >= 30 && direct && direct.narrow - best.narrow >= 30) out.push([true, `Yol, en kısasından ${meters(saved)} uzun ama daha geniş sokaklardan geçiyor.`]);
+    if (best.narrow >= 60) out.push([false, `Yolun ${meters(best.narrow)} kadarı dar sokak. Bina yıkılırsa kapanabilir; oyalanma, binalardan uzak yürü.`]);
+    else out.push([true, 'Yolun neredeyse tamamı geniş ya da binalardan uzak.']);
+    const people = Math.floor(area.m2 / PER_PERSON / 100) * 100;
+    out.push([people >= 1000, people >= 1000 ? `Yaklaşık ${count(people)} kişi sığar.` : `Küçük: yaklaşık ${count(people)} kişi sığar. Doluysa yedek alana yürü.`]);
+    if (area.kind === 'okul') out.push([false, 'Toplanma yeri okulun bahçesi. Kapısı kapalıysa yedek alana yürü.']);
+    if (area.approx) out.push([false, 'Resmî listede adresi yazmıyor, haritadaki yeri tahminî. Bugünden gidip bak.']);
+    const outside = this.map.outside.map(([name, ax, ay]) => ({ name, d: Math.hypot(ax / 10 - x, ay / 10 - y) })).sort((a, b) => a.d - b.d)[0];
+    if (outside && outside.d * 1.3 < best.meters * 0.85) out.push([false, `Haritanın dışında daha yakın bir resmî alan olabilir: ${outside.name}, kuş uçuşu ${meters(outside.d)}.`]);
+    return out;
   }
 
   private say(text: string): void {
@@ -95,8 +153,7 @@ export class PlanPanel {
     if (!('geolocation' in navigator)) { this.say('Bu tarayıcı konum vermiyor. Haritada evine dokun.'); return; }
     this.say('Konumun bekleniyor');
     navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const { origin, perDegree } = this.map.meta;
-      const x = (coords.longitude - origin[1]) * perDegree[0], y = (coords.latitude - origin[0]) * perDegree[1];
+      const [x, y] = this.fromEarth(coords.latitude, coords.longitude);
       if (!this.inside(x, y)) { this.say('Şu an haritanın dışındasın. Harita şimdilik yalnızca Kadıköy merkezini kapsıyor.'); return; }
       this.say(coords.accuracy > 60 ? `Konumun yaklaşık ${meters(coords.accuracy)} yanılabilir. İşaret yanlış yerdeyse haritada doğru yere dokun.` : '');
       this.setHome(x, y);
@@ -105,15 +162,13 @@ export class PlanPanel {
 
   /** Aileye gönderilecek kısa metin; evin yeri metne yazılmaz. */
   text(): string {
-    const { plan, spare } = this;
-    if (!plan) return '';
-    const { origin, perDegree } = this.map.meta;
+    const { best, spare } = this.advice;
+    if (!best) return '';
     const line = (p: Plan) => `${this.map.areas[p.area].name}, evden ${meters(p.meters)}, ${about(p.seconds)} (${WALKERS[this.walker].name.toLocaleLowerCase('tr')})`;
-    const [cx, cy] = this.map.areas[plan.area].c.map((v) => v / 10);
-    const lat = (origin[0] + cy / perDegree[1]).toFixed(5), lon = (origin[1] + cx / perDegree[0]).toFixed(5);
+    const [cx, cy] = this.map.areas[best.area].c, [lat, lon] = this.toEarth(cx / 10, cy / 10);
     return [
-      'Deprem sonrası buluşma planımız', `Buluşma yeri: ${line(plan)}`,
-      plan.streets.length ? `Yol: ${plan.streets.join(', ')}` : '',
+      'Deprem sonrası buluşma planımız', `Buluşma yeri: ${line(best)}`,
+      best.streets.length ? `Yol: ${best.streets.join(', ')}` : '',
       spare ? `Oraya gidemezsek: ${line(spare)}` : '',
       `Harita: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`, 'Acil çağrı: 112',
     ].filter(Boolean).join('\n');
@@ -121,7 +176,7 @@ export class PlanPanel {
 
   private async share(): Promise<void> {
     const text = this.text();
-    if (!text) return;
+    if (!text) { this.say('Önce haritada evine dokun.'); return; }
     try {
       if (navigator.share) { await navigator.share({ text }); return; }
       await navigator.clipboard.writeText(text);

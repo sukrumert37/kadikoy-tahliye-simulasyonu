@@ -56,6 +56,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sign:focus-visible span { display: inline; }
 .sign:hover { z-index: 3; }
 .sign:focus-visible { z-index: 3; }
+.sign.far:not(.chosen) { min-width: 20px; padding: 2px 4px 0; border-width: 1.5px; font-size: 12px; line-height: 1.2; border-radius: 4px; }
+.sign.far:not(.chosen)::before { inset: -3px; }
+.sign.far .person { width: 7px; }
+.sign.far b { margin-left: 4px; }
+.sign.far.off b { display: none; }
 .sign.chosen { z-index: 2; font-size: 16px; }
 .sign.off { background: #6b5a5f; }
 #tip {
@@ -64,12 +69,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #loading { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #fff; font-weight: 600; }
 #hint {
-  position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); margin: 0; pointer-events: none; text-align: center; width: max-content; max-width: 86%;
+  position: absolute; left: 0; right: 0; bottom: 92px; margin: 0 auto; pointer-events: none; text-align: center; width: max-content; max-width: 86%;
   background: var(--ink); color: #fff; border-radius: 6px; padding: 9px 14px 6px; font-weight: 600; font-size: 15px; line-height: 1.3;
 }
 #looks { position: absolute; left: 16px; top: 16px; display: flex; background: #fff; border-radius: 7px; padding: 3px; }
 #looks button { border: 0; background: none; min-height: 42px; padding: 3px 14px 0; font-weight: 600; border-radius: 5px; }
 #looks [aria-pressed=true] { background: var(--deep); color: #fff; }
+#legend {
+  position: absolute; left: 16px; top: 74px; max-width: 214px; pointer-events: none; display: grid; grid-gap: 3px;
+  background: #fff; border-radius: 7px; padding: 9px 12px 6px; font-size: 13px; line-height: 1.25;
+}
+#legend b { margin-bottom: 2px; }
+#legend span { display: flex; align-items: flex-start; }
+#legend i { flex: none; width: 20px; height: 8px; border-radius: 2px; margin: 3px 8px 0 0; }
 #camera { position: absolute; right: 16px; top: 16px; display: grid; grid-gap: 2px; }
 #camera button {
   width: 44px; height: 44px; border: 0; background: #fff; font-size: 24px; line-height: 1; display: grid; place-items: center; padding: 3px 0 0;
@@ -79,8 +91,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #camera #flat { font-size: 16px; font-weight: 800; }
 #camera #turn, #camera #home { padding: 0; }
 #camera svg, #restart svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Ortalama, kaydırmayla değil kenar boşluğuyla yapılır: yarım piksele düşen yazı bulanık görünür. */
 #transport {
-  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+  position: absolute; left: 0; right: 0; bottom: 20px; margin: 0 auto; width: max-content;
   display: flex; align-items: stretch; background: #fff; border-radius: 8px; overflow: hidden; height: 56px; max-width: calc(100% - 24px);
 }
 #transport button { border: 0; background: none; padding: 4px 14px 0; font-weight: 600; white-space: nowrap; }
@@ -163,6 +176,13 @@ a { color: var(--green); }
 .choice button { flex: 1; border: 0; background: #fff; min-height: 52px; padding: 5px 6px 1px; font-weight: 600; font-size: 15px; line-height: 1.15; }
 .choice button + button { border-left: 1px solid var(--deep); }
 .choice [aria-pressed=true] { background: var(--deep); color: #fff; }
+.why { list-style: none; margin: 0 0 12px; padding: 0; }
+.why li { position: relative; padding: 0 0 7px 28px; font-size: 15px; line-height: 1.35; }
+.why li::before { content: ""; position: absolute; left: 2px; top: 1px; }
+.why .ok::before { width: 6px; height: 12px; margin-left: 5px; border: solid var(--green); border-width: 0 3px 3px 0; transform: rotate(42deg); }
+.why .mind::before { content: "!"; width: 18px; height: 18px; border-radius: 50%; background: var(--orange); color: #1f0c00; font-weight: 800; font-size: 13px; line-height: 21px; text-align: center; }
+.links { list-style: none; margin: 0; padding: 0; }
+.links a { display: block; padding: 9px 0 7px; border-top: 1px solid var(--rule); }
 .warn { background: #fff0e3; border-left: 5px solid var(--orange); padding: 11px 12px 8px; font-weight: 600; font-size: 15px; }
 .note { background: #e5edea; padding: 10px 12px 7px; border-radius: 6px; white-space: pre-line; -webkit-user-select: text; user-select: text; }
 #p-guide h2 { margin-top: 18px; }
@@ -179,9 +199,7 @@ a { color: var(--green); }
   #map { height: 64vh; height: 64svh; min-height: 380px; }
   #panel { overflow: visible; }
   #transport { bottom: 12px; height: 50px; }
-  #restart { display: flex; align-items: center; }
-#restart svg { display: none; margin-top: -3px; }
-#transport #play { min-width: 0; }
+  #transport #play { min-width: 0; }
   #transport button { padding-inline: 10px; font-size: 15px; }
   #clock { font-size: 20px; padding-inline: 10px; }
   #speeds button { padding-inline: 6px; min-width: 40px; }
@@ -192,6 +210,7 @@ a { color: var(--green); }
   #restart svg { display: block; }
   #hint { bottom: 74px; font-size: 14px; }
   #looks { left: 12px; top: 12px; }
+  #legend { left: 12px; top: 66px; max-width: 190px; font-size: 12px; padding: 7px 10px 4px; }
   #camera { right: 12px; top: 12px; }
 }
 @media (max-width: 372px) {
@@ -199,5 +218,5 @@ a { color: var(--green); }
   #speeds { border-left: 0; border-top: 1px solid var(--rule); }
   #speeds button { flex: 1; }
   #restart { border-top: 1px solid var(--rule) !important; justify-content: center; }
-  #hint { bottom: 120px; }
+  #hint { left: 12px; right: 68px; bottom: 120px; width: auto; max-width: none; } /* sağdaki düğmelerin yanında kalsın */
 }

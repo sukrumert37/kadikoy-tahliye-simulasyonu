@@ -1,3 +1,4 @@
+import { inLow } from './terrain';
 import type { Blocks, Debris, MapData } from './types';
 
 export const STEPS = 7;
@@ -13,6 +14,10 @@ export interface Edge {
   len: number;
   /** Etkin uzunluk çarpanı: süre = uzunluk × factor / hız */
   factor: number;
+  /** İki yandaki binalar yıkılırsa yolun ne kadarı kapanabilir (0-1) */
+  risk: number;
+  /** Alçak bölgeden mi geçiyor */
+  low: boolean;
   pts: Float64Array;
   /** Her noktanın baştan uzaklığı */
   cum: Float64Array;
@@ -23,7 +28,7 @@ export interface Graph { n: number; edges: Edge[]; adj: number[][] }
 export function buildGraph(map: MapData): Graph {
   const n = map.nodes.length / 2;
   const adj: number[][] = Array.from({ length: n }, () => []);
-  const edges = map.edges.map(([u, v, cls, width, name, dm], i) => {
+  const edges = map.edges.map(([u, v, cls, width, name, dm, risk], i) => {
     const pts = Float64Array.from(dm, (d) => d / 10);
     const cum = new Float64Array(pts.length / 2);
     for (let k = 1; k < cum.length; k++) {
@@ -31,7 +36,11 @@ export function buildGraph(map: MapData): Graph {
     }
     adj[u].push(i);
     adj[v].push(i);
-    return { u, v, cls, width: width / 10, name, len: cum[cum.length - 1], factor: cls === STEPS ? STEPS_FACTOR : 1, pts, cum };
+    const mid = (cum.length >> 1) * 2;
+    return {
+      u, v, cls, width: width / 10, name, len: cum[cum.length - 1], factor: cls === STEPS ? STEPS_FACTOR : 1, risk: risk / 100,
+      low: inLow(map, (pts[mid] + pts[mid - 2]) / 2, (pts[mid + 1] + pts[mid - 1]) / 2), pts, cum,
+    };
   });
   return { n, edges, adj };
 }

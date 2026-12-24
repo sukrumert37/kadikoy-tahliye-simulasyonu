@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import type { Graph } from '../sim/graph';
+import type { Edge, Graph } from '../sim/graph';
 import { rng } from '../sim/random';
 import type { Simulation } from '../sim/simulation';
 import type { Debris, MapData } from '../sim/types';
-import { buildingGeometry, buildingMaterial } from './buildings';
+import { buildingMaterial, buildingTiles } from './buildings';
 import { DebrisLayer } from './debris';
-import { dashes, flatPolygons, photoUV, ribbons, roadRibbons, skirts, zebras } from './geometry';
+import { dashes, edgeRibbons, flatPolygons, flatRegions, photoUV, ribbons, roadRibbons, skirts, zebras } from './geometry';
 import { People } from './people';
 import { RouteLine } from './route';
 import { streetLabels, type StreetLabel } from './streets';
-import type { Look, MapView } from './view';
+import { LOW_COLOR, sharpness, type Look, type MapView } from './view';
+
+// Saydam malzemeler üç boyutlu nesnelerden sonra çizilir ve binaların üstüne taşardı. Zemin katmanları bu yüzden
+// "saydam" işaretlenmez; karışım elle açılır, sıraları `renderOrder` ile binalardan öncedir.
+const ON_GROUND = { transparent: false, blending: THREE.CustomBlending, depthTest: false, depthWrite: false } as const;
 
 const SEA_LEVEL = -4, BASE = -34, FOV = 38;
 const AREA_OPEN = '#2fa866', AREA_CLOSED = '#b98d94';
@@ -21,12 +25,12 @@ export interface SceneOptions { photo: string; people: number; onLost: () => voi
 export class CityScene implements MapView {
   readonly canvas = document.createElement('canvas');
   readonly controls: MapControls;
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 10, 9000);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 12, 15000);
   /** Kare süresine bakıp kaliteyi düşürsün mü (sınamalarda kapatılır). */
   adaptive = true;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly buildings: THREE.Mesh;
+  private readonly buildings: THREE.Mesh[];
   private readonly look: { value: number };
   private readonly people: People;
   private readonly piles = new DebrisLayer();
@@ -37,6 +41,9 @@ export class CityScene implements MapView {
   private readonly roadsOnPhoto: THREE.MeshBasicMaterial[] = [];
   private readonly ground: { mesh: THREE.Mesh; maket: THREE.Material; uydu: THREE.Material }[] = [];
   private readonly trees: THREE.InstancedMesh;
+  private readonly low: THREE.Object3D[] = [];
+  private readonly edges: Edge[];
+  private painted: { mesh: THREE.Mesh; owner: number[] } | null = null;
   private readonly names: { mesh: THREE.Mesh; paint: (look: Look) => void };
   private readonly ray = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -44,11 +51,16 @@ export class CityScene implements MapView {
   private dirty = true;
   private w = 1; private h = 1;
   private lastDraw = 0; private slow = 0; private level = 0;
+  /** Hareket ederken ve dururken ekran noktası başına piksel */
+  private moving = 1; private still = 1;
+  private crisp = false; private restAt = 0;
+  private readonly budget: number;
 
   constructor(map: MapData, graph: Graph, private readonly opts: SceneOptions) {
     const small = Math.min(screen.width, screen.height) < 700 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.budget = small ? 3e6 : 9e6;
+    this.edges = graph.edges;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); opts.onLost(); });
     this.scene.background = new THREE.Color('#0f4553');
     const bounds = map.meta.bounds.map((v) => v / 10), [x0, y0, x1, y1] = bounds;
@@ -57,7 +69,7 @@ export class CityScene implements MapView {
 
     const texture = new THREE.TextureLoader().load(opts.photo, () => { this.dirty = true; });
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const photoMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
     const solid = (g: THREE.BufferGeometry, color: string, order: number, photo = false) => {
       const maket = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
@@ -73,12 +85,13 @@ export class CityScene implements MapView {
 
     // Zemin katmanları aynı düzlemdedir: derinlik yerine çizim sırası kullanılır, titreşim olmaz.
     let order = 3;
-    const layer = (g: THREE.BufferGeometry, color: string, both = false) => {
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const layer = (g: THREE.BufferGeometry, color: string, both = false, group?: THREE.Object3D[]) => {
+      const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, ...ON_GROUND });
       const m = new THREE.Mesh(g, mat);
       m.renderOrder = order++;
       this.scene.add(m);
       if (!both) this.drawnGround.push(m);
+      if (group) { group.push(m); m.visible = false; }
       return mat;
     };
     const roads = (f: (c: number) => boolean) => graph.edges.filter((e) => f(e.cls));
@@ -86,6 +99,9 @@ export class CityScene implements MapView {
     for (const a of map.areas) this.areaMats.push(layer(flatPolygons([a.poly]), AREA_OPEN, true));
     layer(flatPolygons(map.greens.filter((g) => g[0] === 1).map((g) => g[1])), '#86b488');
     layer(flatPolygons(map.water), '#2b8a9c');
+    const low = layer(flatRegions(map.low), LOW_COLOR, true, this.low), shore = map.low.reduce<number[][]>((a, r) => a.concat(r), []).map((q) => q.concat(q.slice(0, 2)));
+    low.opacity = 0.42;
+    layer(ribbons(shore, 5), LOW_COLOR, true, this.low);
     layer(ribbons(map.rails, 4.4), '#b3aca2');
     layer(ribbons(map.rails, 0.45, 0.8), '#6f7674');
     layer(ribbons(map.rails, 0.45, -0.8), '#6f7674');
@@ -94,30 +110,38 @@ export class CityScene implements MapView {
     layer(roadRibbons(roads((c) => c >= 5)), '#eceee8');
     this.roadsOnPhoto.push(layer(roadRibbons(roads((c) => c === 3 || c === 4)), '#bcc7c6', true));
     this.roadsOnPhoto.push(layer(roadRibbons(roads((c) => c < 3)), '#a9b6b6', true));
+    for (const m of this.roadsOnPhoto) Object.assign(m, { stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
     layer(dashes(roads((c) => c < 3), 9, 3.2, 0.32), '#ffffff');
     layer(zebras(map.crossings), '#ffffff');
-    this.names = this.streetNames(streetLabels(map, graph, small ? 60 : 120), order++);
 
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2),
-      new THREE.ShadowMaterial({ color: '#23434a', opacity: 0.32, depthTest: false, depthWrite: false }));
+      new THREE.ShadowMaterial({ color: '#23434a', opacity: 0.32, ...ON_GROUND }));
     shade.receiveShadow = true;
     shade.renderOrder = order++;
     this.scene.add(shade);
+    this.names = this.streetNames(streetLabels(map, graph, small ? 100 : 200), order++, small ? 40 : 48);
 
     const { material, look } = buildingMaterial();
     this.look = look;
-    this.buildings = new THREE.Mesh(buildingGeometry(map), material);
-    this.buildings.castShadow = this.buildings.receiveShadow = true;
-    this.buildings.renderOrder = order;
+    this.buildings = buildingTiles(map).map((g) => {
+      const mesh = new THREE.Mesh(g, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.renderOrder = order;
+      return mesh;
+    });
     this.trees = this.plant(map.trees, small ? 2 : 1);
     this.trees.renderOrder = order;
-    this.scene.add(this.buildings, this.trees);
+    this.scene.add(...this.buildings, this.trees);
 
     const sun = new THREE.DirectionalLight('#fff3df', 2.5);
-    sun.position.set(-800, 1900, 700);
+    sun.position.set(-800, 1900, 700).multiplyScalar(1.6);
     sun.castShadow = true;
-    Object.assign(sun.shadow.camera, { left: -1450, right: 1450, top: 1250, bottom: -1250, near: 100, far: 3800 });
-    sun.shadow.mapSize.setScalar(Math.min(small ? 2048 : 4096, this.renderer.capabilities.maxTextureSize));
+    // Gölge resmi haritaya tam otursun: boşa giden her piksel gölgeyi bulanıklaştırır.
+    const eye = new THREE.Matrix4().lookAt(sun.position, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert(), fit = new THREE.Box3();
+    for (const [x, z] of [[x0, -y0], [x1, -y0], [x1, -y1], [x0, -y1]]) for (const y of [0, 90]) fit.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(eye));
+    Object.assign(sun.shadow.camera, { left: fit.min.x, right: fit.max.x, top: fit.max.y, bottom: fit.min.y, near: -fit.max.z - 20, far: -fit.min.z + 20 });
+    const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 4;
+    sun.shadow.mapSize.setScalar(Math.min(small ? (memory <= 2 ? 2048 : 3072) : 4096, this.renderer.capabilities.maxTextureSize));
     sun.shadow.normalBias = small ? 2 : 1.2;
     sun.shadow.radius = 1.3;
     this.scene.add(sun, new THREE.HemisphereLight('#e6f2f5', '#8fa3a0', 1.7));
@@ -129,7 +153,7 @@ export class CityScene implements MapView {
     this.people = new People(opts.people);
     this.scene.add(this.people.group, this.piles.group, this.route.mesh);
     this.controls = new MapControls(this.camera, this.canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 90, maxDistance: 5200, maxPolarAngle: 1.25, zoomToCursor: true });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 90, maxDistance: 9000, maxPolarAngle: 1.25, zoomToCursor: true });
     this.controls.addEventListener('change', () => { this.dirty = true; });
   }
 
@@ -148,40 +172,48 @@ export class CityScene implements MapView {
     return mesh;
   }
 
-  /** Bütün sokak adları tek dokuda; her ad yolun üstüne yatırılmış bir dörtgendir. */
-  private streetNames(list: StreetLabel[], order: number) {
-    const cols = 4, rows = Math.ceil(list.length / cols), CW = 512, RH = 34;
-    const atlas = document.createElement('canvas');
-    atlas.width = CW * cols; atlas.height = RH * Math.max(1, rows);
-    const c = atlas.getContext('2d')!, texture = new THREE.CanvasTexture(atlas);
+  /** Bütün sokak adları tek dokuda; her ad yolun üstüne yatırılmış bir dörtgendir. `px`: harf yüksekliği. */
+  private streetNames(list: StreetLabel[], order: number, px: number) {
+    const atlas = document.createElement('canvas'), c = atlas.getContext('2d')!, texture = new THREE.CanvasTexture(atlas);
+    const width = 2048, row = Math.round(px * 1.4), pad = 8;
+    atlas.width = width;
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    const pos: number[] = [], uv: number[] = [];
-    list.forEach((l, i) => {
-      const w = (l.size * CW) / RH / 2, h = l.size / 2, cs = Math.cos(l.angle), sn = Math.sin(l.angle);
-      const u0 = (i % cols) / cols, v1 = 1 - Math.floor(i / cols) / rows;
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-        pos.push(l.x + a * w * cs - b * h * sn, 0, -(l.y + a * w * sn + b * h * cs));
-        uv.push(u0 + (a > 0 ? 1 : 0) / cols, v1 - (b > 0 ? 0 : 1) / rows);
-      }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, ...ON_GROUND }));
     mesh.renderOrder = order;
     this.scene.add(mesh);
     const paint = (look: Look) => {
-      c.clearRect(0, 0, atlas.width, atlas.height);
-      c.font = '600 25px Overpass, "Segoe UI", system-ui, sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 5; c.lineJoin = 'round';
-      c.strokeStyle = 'rgba(0,0,0,.6)';
-      c.fillStyle = look === 'uydu' ? '#ffffff' : '#263c43';
-      list.forEach((l, i) => {
-        const x = ((i % cols) + 0.5) * CW, y = (Math.floor(i / cols) + 0.54) * RH;
-        if (look === 'uydu') c.strokeText(l.text, x, y, CW - 8);
-        c.fillText(l.text, x, y, CW - 8);
+      const style = () => {
+        c.font = `600 ${px}px Overpass, "Segoe UI", system-ui, sans-serif`;
+        c.textBaseline = 'middle'; c.lineWidth = px * 0.2; c.lineJoin = 'round';
+        c.strokeStyle = look === 'uydu' ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.8)';
+        c.fillStyle = look === 'uydu' ? '#ffffff' : '#1d343b';
+      };
+      style();
+      let x = 0, line = 0;
+      const spots = list.map((l) => {
+        const w = Math.min(width, Math.ceil(c.measureText(l.text).width) + 2 * pad);
+        if (x + w > width) { x = 0; line++; }
+        x += w;
+        return { x: x - w, y: line * row, w };
       });
+      atlas.height = (line + 1) * row; // boyut değişince tuval temizlenir ve ayarları sıfırlanır
+      style();
+      const pos: number[] = [], uv: number[] = [];
+      list.forEach((l, i) => {
+        const s = spots[i], m = (l.size * 0.735) / px, w = (s.w * m) / 2, h = (row * m) / 2, cs = Math.cos(l.angle), sn = Math.sin(l.angle);
+        c.strokeText(l.text, s.x + pad, s.y + row * 0.54);
+        c.fillText(l.text, s.x + pad, s.y + row * 0.54);
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+          pos.push(l.x + a * w * cs - b * h * sn, 0, -(l.y + a * w * sn + b * h * cs));
+          uv.push((s.x + (a > 0 ? s.w : 0)) / width, 1 - (s.y + (b > 0 ? 0 : row)) / atlas.height);
+        }
+      });
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.BufferGeometry();
+      mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      mesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      texture.dispose();
       texture.needsUpdate = true;
       this.dirty = true;
     };
@@ -193,7 +225,10 @@ export class CityScene implements MapView {
     this.look.value = photo ? 1 : 0;
     for (const g of this.ground) g.mesh.material = photo ? g.uydu : g.maket;
     for (const o of this.drawnGround) o.visible = !photo;
-    for (const m of this.roadsOnPhoto) m.opacity = photo ? 0.3 : 1;
+    for (const m of this.roadsOnPhoto) {
+      m.opacity = photo ? 0.3 : 1;
+      m.stencilWrite = photo; // yarı saydam yollar kavşakta üst üste binip leke yapmasın: her noktaya bir kez boya
+    }
     for (const m of this.areaMats) m.opacity = photo ? 0.5 : 1;
     (this.trees.material as THREE.MeshLambertMaterial).color.set(photo ? '#54713f' : '#93ba86');
     this.names.paint(look);
@@ -213,6 +248,28 @@ export class CityScene implements MapView {
 
   setRoute(pts: number[] | null): void { this.route.set(pts); this.dirty = true; }
 
+  setLow(on: boolean): void { for (const m of this.low) m.visible = on; this.dirty = true; }
+
+  setRoads(classes: ArrayLike<number> | null, colors: string[]): void {
+    this.dirty = true;
+    // Boyalı yollar bilgi katmanıdır: binaların arkasında kaybolmasın diye en son çizilir, sokak adları da üstüne.
+    const names = this.names.mesh.material as THREE.MeshBasicMaterial;
+    names.transparent = !!classes;
+    names.needsUpdate = true;
+    if (!classes) { if (this.painted) this.painted.mesh.visible = false; return; }
+    if (!this.painted) {
+      const { geometry, owner } = edgeRibbons(this.edges);
+      geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(owner.length * 3), 3));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+      this.scene.add(mesh);
+      this.painted = { mesh, owner };
+    }
+    const { mesh, owner } = this.painted, at = mesh.geometry.getAttribute('color') as THREE.BufferAttribute, rgb = colors.map((c) => new THREE.Color(c));
+    owner.forEach((e, i) => { const c = rgb[classes[e]]; at.setXYZ(i, c.r, c.g, c.b); });
+    at.needsUpdate = true;
+    mesh.visible = true;
+  }
+
   show(pts: number[]): void {
     const box = new THREE.Box3();
     for (let k = 0; k < pts.length; k += 2) box.expandByPoint(new THREE.Vector3(pts[k], 0, -pts[k + 1]));
@@ -220,14 +277,14 @@ export class CityScene implements MapView {
     away.y = Math.max(away.y, 0.8);
     away.normalize();
     box.getCenter(target);
-    for (let d = 420; d < 5200; d += 40) {
+    for (let d = 420; d < 9000; d += 40) {
       this.camera.position.copy(away).multiplyScalar(d).add(target);
       this.controls.update();
       this.camera.updateMatrixWorld();
       let fits = true;
       for (let k = 0; k < pts.length; k += 2) {
         const [x, y] = this.project(pts[k], pts[k + 1], 0);
-        if (x < 0.14 || x > 0.86 || y < 0.16 || y > 0.86) fits = false;
+        if (x < 0.14 || x > 0.86 || y < 0.26 || y > 0.86) fits = false; // üstte açıklama kutusuna yer kalsın
       }
       if (fits) break;
     }
@@ -235,26 +292,39 @@ export class CityScene implements MapView {
 
   resize(w: number, h: number): void {
     this.w = w; this.h = h;
-    this.renderer.setSize(w, h, false);
+    this.still = sharpness(w, h, this.budget);
+    this.moving = Math.min(this.still, [2, 1.25, 1, 1][this.level]);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.people.resize(this.canvas.height, FOV, this.renderer.getPixelRatio());
+    this.setRatio(this.moving);
+    this.crisp = false;
     this.dirty = true;
   }
 
-  /** Bütün maketi kadraja alan başlangıç görünümü. */
+  private setRatio(ratio: number): void {
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.w, this.h, false);
+    this.people.resize(this.canvas.height, FOV, ratio);
+  }
+
+  /** Bütün maketi kadraja alan ve ortalayan başlangıç görünümü. Dar ekranda harita kuzeye bakar, kare biçimi ekrana oturur. */
   home(): void {
-    this.controls.target.set(0, 0, 90);
-    const [w, h] = this.half, wide = this.camera.aspect > 1;
-    const fits = () => [[-w, -h], [w, -h], [w, h], [-w, h]].every(([x, y]) => {
-      const [px, py] = this.project(x, y, 0);
-      return px > -0.02 && px < 1.02 && py > 0.02 && py < (wide ? 0.98 : 0.9);
-    });
-    for (let d = 1400; d < 5200; d += 60) {
-      this.camera.position.set(-0.2, 0.86, 0.6).normalize().multiplyScalar(d).add(this.controls.target);
-      this.controls.update();
-      this.camera.updateMatrixWorld();
-      if (fits()) break;
+    const { target } = this.controls, [w, h] = this.half, wide = this.camera.aspect > 1;
+    const from = (wide ? new THREE.Vector3(-0.2, 0.86, 0.6) : new THREE.Vector3(0, 0.95, 0.42)).normalize();
+    target.set(0, 0, 0);
+    for (let d = 1400; d < 9000; d += 60) {
+      let bx = [0, 1], by = [0, 1];
+      for (let k = 0; k < 3; k++) { // görüntünün ortasına düşen yer noktası yeni hedef olur
+        this.camera.position.copy(from).multiplyScalar(d).add(target);
+        this.controls.update();
+        this.camera.updateMatrixWorld();
+        const p = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => this.project(x, y, 0));
+        bx = [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0]))];
+        by = [Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))];
+        this.ray.setFromCamera(new THREE.Vector2(bx[0] + bx[1] - 1, 1 - by[0] - by[1]), this.camera);
+        this.ray.ray.intersectPlane(this.plane, target);
+      }
+      if (bx[1] - bx[0] < 0.98 && by[1] - by[0] < (wide ? 0.95 : 0.84)) break;
     }
   }
 
@@ -266,7 +336,7 @@ export class CityScene implements MapView {
 
   pick(x: number, y: number): [number, number] | null {
     this.ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.camera);
-    const p = this.ray.intersectObject(this.buildings)[0]?.point ?? this.ray.ray.intersectPlane(this.plane, new THREE.Vector3());
+    const p = this.ray.intersectObjects(this.buildings, false)[0]?.point ?? this.ray.ray.intersectPlane(this.plane, new THREE.Vector3());
     return p && Math.abs(p.x) < this.half[0] + 20 && Math.abs(p.z) < this.half[1] + 20 ? [p.x, -p.z] : null;
   }
 
@@ -278,8 +348,17 @@ export class CityScene implements MapView {
 
   frame(now: number): boolean {
     this.controls.update(); // kamera kıpırdadıysa 'change' olayı gelir
-    if (!this.dirty) { this.lastDraw = 0; return false; }
+    if (!this.dirty) {
+      this.lastDraw = 0;
+      if (this.crisp || this.moving >= this.still || now < this.restAt) return false;
+      this.setRatio(this.still); // harita durdu: aynı kareyi ekranın tam keskinliğinde bir kez daha çiz
+      this.crisp = true;
+      this.renderer.render(this.scene, this.camera);
+      return false;
+    }
+    if (this.crisp) { this.setRatio(this.moving); this.crisp = false; }
     this.dirty = false;
+    this.restAt = now + 180;
     const t = this.controls.target, [hx, hz] = this.half;
     t.set(Math.min(hx, Math.max(-hx, t.x)), 0, Math.min(hz, Math.max(-hz, t.z)));
     this.piles.scaleTo(this.camera.position.distanceTo(t));
@@ -296,7 +375,6 @@ export class CityScene implements MapView {
     if (this.slow < 25 || !this.adaptive || this.level > 2) return;
     this.slow = 0;
     if (++this.level === 3) { this.opts.onSlow(); return; }
-    this.renderer.setPixelRatio(this.level === 1 ? Math.min(devicePixelRatio, 1.25) : 1);
     if (this.level === 2) this.trees.visible = false;
     this.resize(this.w, this.h);
   }

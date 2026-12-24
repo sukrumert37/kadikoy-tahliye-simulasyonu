@@ -16,9 +16,10 @@ export interface Routing {
 /**
  * Bütün alan girişlerinden aynı anda başlayan Dijkstra. Tek hesap, her düğüm için en yakın
  * alanı ve sıradaki adımı verir; kişi sayısından bağımsızdır.
- * `sources[a]`, a alanının giriş düğümleridir (kapalı alan için boş dizi).
+ * `sources[a]`, a alanının giriş düğümleridir (kapalı alan için boş dizi). `extra[a]`, o alanı
+ * daha az tercih edilir yapmak için uzaklığına eklenen metredir.
  */
-export function computeRouting(g: Graph, sources: number[][], blocks: Blocks): Routing {
+export function computeRouting(g: Graph, sources: number[][], blocks: Blocks, extra?: number[]): Routing {
   const cost = new Float64Array(g.n).fill(Infinity);
   const next = new Int32Array(g.n).fill(-1);
   const area = new Int32Array(g.n).fill(-1);
@@ -52,10 +53,11 @@ export function computeRouting(g: Graph, sources: number[][], blocks: Blocks): R
   };
 
   sources.forEach((nodes, a) => nodes.forEach((s) => {
-    if (cost[s] === 0) return;
-    cost[s] = 0;
+    const c = extra ? extra[a] : 0;
+    if (cost[s] <= c) return;
+    cost[s] = c;
     area[s] = a;
-    push(0, s);
+    push(c, s);
   }));
 
   while (heap.length) {

@@ -3,10 +3,22 @@ import type { Simulation } from '../sim/simulation';
 import type { Debris, MapData } from '../sim/types';
 import { onPress } from '../ui/pointer';
 import { streetLabels, type StreetLabel } from './streets';
-import { PHASE_COLORS, ROUTE_COLOR, type Look, type MapView } from './view';
+import { LOW_COLOR, PHASE_COLORS, ROUTE_COLOR, sharpness, type Look, type MapView } from './view';
 
 const FONT = 'Overpass, "Segoe UI", system-ui, sans-serif';
 const VIEW = 2 * Math.tan((38 * Math.PI) / 360); // 3B kameranın görüş açısıyla aynı uzaklık ölçüsü
+
+const line = (edges: Edge[]) => {
+  const p = new Path2D();
+  for (const e of edges) for (let k = 0; k < e.pts.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, e.pts[k], -e.pts[k + 1]);
+  return p;
+};
+
+const signedArea = (p: number[]) => {
+  let a = 0;
+  for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) a += p[j] * p[k + 1] - p[k] * p[j + 1];
+  return a;
+};
 
 /** Yukarıdan bakan 2B harita. 3B desteklemeyen telefonlar ve pilini korumak isteyenler için. */
 export class FlatView implements MapView {
@@ -18,7 +30,13 @@ export class FlatView implements MapView {
   private readonly shapes: { path: Path2D; fill: string }[];
   private readonly roads: { path: Path2D; width: number; color: string }[];
   private readonly houses: { flat: Path2D; tiled: Path2D };
+  /** Uydu görünümünde çatılar: aynı renktekiler tek yolda */
+  private readonly roofs: { path: Path2D; fill: string }[];
   private readonly areas: Path2D[];
+  private readonly low: Path2D;
+  private readonly edges: Edge[];
+  private painted: { path: Path2D; color: string }[] = [];
+  private showLow = false;
   private readonly photo = new Image();
   private readonly half: [number, number];
   private W = 1; private H = 1; private dpr = 1;
@@ -48,11 +66,6 @@ export class FlatView implements MapView {
       }
       return p;
     };
-    const line = (edges: Edge[]) => {
-      const p = new Path2D();
-      for (const e of edges) for (let k = 0; k < e.pts.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, e.pts[k], -e.pts[k + 1]);
-      return p;
-    };
     const frame = [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => v * 10);
     this.shapes = [
       { path: poly([frame]), fill: '#2b8a9c' },
@@ -68,14 +81,34 @@ export class FlatView implements MapView {
       { path: line(by((c) => c === 3 || c === 4)), width: 6.5, color: '#fafbf8' },
       { path: line(by((c) => c < 3)), width: 11, color: '#fff1c9' },
     ];
-    this.houses = { flat: poly(map.buildings.filter((b) => b[5] !== 1).map((b) => b[3])), tiled: poly(map.buildings.filter((b) => b[5] === 1).map((b) => b[3])) };
+    // Avlular dış çizginin ters yönünde dolaşır; böylece dolgu onları boş bırakır.
+    const rings = (b: MapData['buildings'][number]) => {
+      const spin = signedArea(b[3]) > 0;
+      return [b[3]].concat(b[4].map((h) => {
+        if (signedArea(h) > 0 !== spin) return h;
+        const back: number[] = [];
+        for (let k = h.length - 2; k >= 0; k -= 2) back.push(h[k], h[k + 1]);
+        return back;
+      }));
+    };
+    const houses = (tiled: boolean) => poly(map.buildings.filter((b) => (b[5] === 1) === tiled).reduce<number[][]>((a, b) => { a.push(...rings(b)); return a; }, []));
+    this.houses = { flat: houses(false), tiled: houses(true) };
+    const tones = new Map<number, number[][]>();
+    for (const b of map.buildings) {
+      const tone = (b[6] & 0xf0f0f0) | 0x080808;
+      tones.set(tone, (tones.get(tone) || []).concat(rings(b)));
+    }
+    this.roofs = [];
+    tones.forEach((list, tone) => this.roofs.push({ path: poly(list), fill: `rgb(${tone >> 16},${(tone >> 8) & 255},${tone & 255})` }));
     this.areas = map.areas.map((a) => poly([a.poly]));
+    this.low = poly(map.low.reduce<number[][]>((a, r) => a.concat(r), []));
+    this.edges = graph.edges;
     this.gestures();
   }
 
   resize(w: number, h: number): void {
     this.W = w; this.H = h;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = sharpness(w, h, 4e6);
     for (const c of [this.canvas, this.base]) { c.width = Math.round(w * this.dpr); c.height = Math.round(h * this.dpr); }
     this.stale = true;
   }
@@ -92,14 +125,19 @@ export class FlatView implements MapView {
   setClosures(debris: Debris[], closed: Set<number>): void { this.debris = debris; this.closed = closed; this.stale = true; }
   setPeople(sim: Simulation | null): void { this.sim = sim; this.dirty = true; }
   setRoute(pts: number[] | null): void { this.route = pts; this.stale = true; }
+  setLow(on: boolean): void { this.showLow = on; this.stale = true; }
+  setRoads(classes: ArrayLike<number> | null, colors: string[]): void {
+    this.painted = classes ? colors.map((color, c) => ({ color, path: line(this.edges.filter((_, i) => classes[i] === c)) })) : [];
+    this.stale = true;
+  }
   show(pts: number[]): void {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let k = 0; k < pts.length; k += 2) {
       x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]);
       y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]);
     }
-    this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2;
-    this.scale = Math.min(2.5, (0.7 * this.W) / (x1 - x0 + 40), (0.6 * this.H) / (y1 - y0 + 40));
+    this.scale = Math.min(2.5, (0.7 * this.W) / (x1 - x0 + 40), (0.56 * this.H) / (y1 - y0 + 40));
+    this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2 + (0.06 * this.H) / this.scale; // üstte açıklama kutusuna yer kalsın
     this.moved(0);
   }
   dispose(): void { this.canvas.remove(); }
@@ -156,15 +194,28 @@ export class FlatView implements MapView {
       c.fill(a);
       c.globalAlpha = 1;
     });
+    if (this.showLow) {
+      c.fillStyle = c.strokeStyle = LOW_COLOR;
+      c.globalAlpha = 0.42;
+      c.fill(this.low, 'evenodd');
+      c.globalAlpha = 1;
+      c.lineWidth = 2 / this.scale;
+      c.stroke(this.low);
+    }
     c.globalAlpha = photo ? 0.3 : 1;
     for (const r of this.roads.slice(photo ? 1 : 0)) { c.strokeStyle = r.color; c.lineWidth = photo ? r.width * 0.6 : r.width; c.stroke(r.path); }
     c.globalAlpha = 1;
-    if (!photo) {
-      c.save();
-      c.translate(2.2, 1.6);
-      c.fillStyle = 'rgba(35,67,74,.28)';
-      c.fill(this.houses.flat); c.fill(this.houses.tiled);
-      c.restore();
+    c.save();
+    c.translate(2.2, 1.6);
+    c.fillStyle = photo ? 'rgba(0,0,0,.4)' : 'rgba(35,67,74,.28)';
+    c.fill(this.houses.flat); c.fill(this.houses.tiled);
+    c.restore();
+    if (photo) {
+      for (const r of this.roofs) { c.fillStyle = r.fill; c.fill(r.path); }
+      c.lineWidth = 0.4;
+      c.strokeStyle = 'rgba(0,0,0,.35)';
+      if (this.scale > 0.9) { c.stroke(this.houses.flat); c.stroke(this.houses.tiled); }
+    } else {
       c.lineWidth = 0.5;
       c.strokeStyle = 'rgba(80,90,92,.45)';
       for (const [p, fill] of [[this.houses.flat, '#f7f6f2'], [this.houses.tiled, '#ecd0c1']] as const) {
@@ -172,6 +223,8 @@ export class FlatView implements MapView {
         if (this.scale > 0.9) c.stroke(p);
       }
     }
+    c.lineWidth = Math.max(5, 2.4 / this.scale);
+    for (const p of this.painted) { c.strokeStyle = p.color; c.stroke(p.path); }
     if (this.route) {
       c.beginPath();
       for (let k = 0; k < this.route.length; k += 2) (k ? c.lineTo : c.moveTo).call(c, this.route[k], -this.route[k + 1]);
@@ -209,12 +262,13 @@ export class FlatView implements MapView {
     c.strokeStyle = '#fff';
     c.lineWidth = r * 0.4;
     PHASE_COLORS.forEach((color, ph) => {
+      const size = ph ? r : r * 0.6; // binadakiler haritayı örtmesin
       c.beginPath();
       for (let i = 0; i < sim.size; i++) {
         if (sim.phase(i) !== ph) continue;
         sim.position(i, p);
         const x = p[0] * s + ox, y = -p[1] * s + oy;
-        c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.3);
+        c.moveTo(x + size, y); c.arc(x, y, size, 0, 6.3);
       }
       c.fillStyle = color;
       c.stroke(); c.fill();

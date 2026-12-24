@@ -2,9 +2,10 @@ import './style.css';
 import raw from './data/kadikoy.json';
 import photo from './data/uydu.jpg';
 import { FlatView } from './render/flat';
-import type { Look, MapView } from './render/view';
+import { LOW_COLOR, type Look, type MapView } from './render/view';
 import { nearestEdge } from './sim/graph';
 import { rng } from './sim/random';
+import { NARROW } from './sim/plan';
 import { arrivalAt, Simulation } from './sim/simulation';
 import type { Debris, MapData } from './sim/types';
 import { EvacuationChart } from './ui/chart';
@@ -24,6 +25,13 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 type Tab = 'sim' | 'plan' | 'guide';
 const TABS: Tab[] = ['sim', 'plan', 'guide'];
+/** Haritanın üstüne boyanan bilgi. Renkler tek tonda açıktan koyuya gider: koyu olan daha uzun ya da daha riskli. */
+type Layer = 'time' | 'risk' | 'low';
+const LAYERS: Record<Layer, { button: string; title: string; steps: [string, string][] }> = {
+  time: { button: 'Yürüme süresi', title: 'En yakın açık alana yürüme', steps: [['#8fc3ee', '3 dk’dan az'], ['#4a8fd6', '3-6 dk'], ['#2059a8', '6-10 dk'], ['#0b2a5e', '10 dk’dan çok'], ['#d1003f', 'Ulaşılamıyor']] },
+  risk: { button: 'Dar sokaklar', title: 'Bina yıkılırsa yolun kapanma ihtimali', steps: [['#e9b9cf', 'Düşük'], ['#c25a8f', 'Orta'], ['#6f1546', 'Yüksek']] },
+  low: { button: 'Alçak bölge', title: '', steps: [[LOW_COLOR, 'Denizden 10 m’den az yüksek: deniz kabarırsa su basabilir']] },
+};
 interface Saved { debris?: Debris[]; closed?: number[]; round?: number; tab?: Tab }
 
 function start(saved: Saved): void {
@@ -38,6 +46,7 @@ function start(saved: Saved): void {
   let tab: Tab = saved.tab ?? 'sim';
   let debris: Debris[] = saved.debris ?? [];
   let closed = new Set<number>(saved.closed ?? []);
+  let layer: Layer | null = null;
   let playing = false, speed = 30, randomRound = saved.round ?? 0, touched = debris.length > 0, laggy = false;
 
   // --- kişisel plan ---
@@ -52,7 +61,7 @@ function start(saved: Saved): void {
       renderState();
     },
   });
-  const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); });
+  const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); else if (tab === 'plan') plan.pick(i); });
   const lowland = map.areas.reduce<number[]>((l, _, i) => (plan.risky(i) ? l.concat(i) : l), []);
 
   // --- senaryo ---
@@ -88,7 +97,39 @@ function start(saved: Saved): void {
     $('coast').setAttribute('aria-pressed', String(lowland.every((i) => closed.has(i))));
     if (debris.length) touched = true;
     setPlaying(playing);
-    plan.update(false);
+    renderLayer();
+    if (tab === 'plan') plan.update(false);
+  }
+
+  // --- haritayı renklendirme ---
+  const riskClass = sim.graph.edges.map((e) => (e.risk < 0.15 ? 0 : e.risk < NARROW ? 1 : 2));
+  const timeClass = (sec: number) => (sec === Infinity ? 4 : sec < 180 ? 0 : sec < 360 ? 1 : sec < 600 ? 2 : 3);
+  function renderLayer(): void {
+    // Öneri alçak bölgeden kaçındığı için plan sekmesinde o bölge hep görünür.
+    const shown = layer ?? (tab === 'plan' || lowland.some((i) => closed.has(i)) ? 'low' : null);
+    view?.setLow(shown === 'low');
+    view?.setRoads(shown === 'time' ? sim.graph.edges.map((_, i) => timeClass(sim.walkFrom(i))) : shown === 'risk' ? riskClass : null,
+      shown ? LAYERS[shown].steps.map((s) => s[0]) : []);
+    const legend = $('legend');
+    legend.hidden = !shown || tab === 'guide';
+    legend.textContent = '';
+    if (shown) {
+      if (LAYERS[shown].title) legend.append(Object.assign(document.createElement('b'), { textContent: LAYERS[shown].title }));
+      for (const [color, text] of LAYERS[shown].steps) {
+        const row = document.createElement('span'), key = document.createElement('i');
+        key.style.background = color;
+        row.append(key, text);
+        legend.append(row);
+      }
+    }
+    Array.from($('layers').children).forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.layer === layer)));
+  }
+  for (const id of Object.keys(LAYERS) as Layer[]) {
+    const b = document.createElement('button');
+    b.textContent = LAYERS[id].button;
+    b.dataset.layer = id;
+    b.onclick = () => { layer = layer === id ? null : id; renderLayer(); };
+    $('layers').append(b);
   }
 
   function toggleArea(i: number): void {
@@ -101,11 +142,8 @@ function start(saved: Saved): void {
     const li = document.createElement('li');
     const name = document.createElement('span'), num = document.createElement('b'), btn = document.createElement('button');
     name.textContent = a.name;
-    if (plan.risky(i)) {
-      const note = document.createElement('small');
-      note.textContent = a.coastal ? 'Deniz ya da dere ağzı kenarında' : `Alçakta, denizden yaklaşık ${Math.round(a.elev)} m yüksek`;
-      name.append(note);
-    }
+    const note = [plan.risky(i) ? `Alçakta, denizden yaklaşık ${Math.round(a.elev)}\u00a0m yüksek` : '', a.approx ? 'Yeri tahminî' : ''].filter(Boolean).join('. ');
+    if (note) name.append(Object.assign(document.createElement('small'), { textContent: note }));
     btn.onclick = () => toggleArea(i);
     li.append(name, num, btn);
     $('areas').append(li);
@@ -191,6 +229,7 @@ function start(saved: Saved): void {
     tip.hidden = true;
     $('panel').scrollTop = 0;
     setPlaying(playing);
+    renderLayer();
     plan.update(true);
   }
   for (const t of TABS) $(`t-${t}`).onclick = () => setTab(t);
@@ -318,8 +357,12 @@ function start(saved: Saved): void {
   $('turn').onclick = () => view?.turn(Math.PI / 6);
 
   const m = map.meta;
-  $('source').textContent = 'Bu bir gösterim, gerçek tahliye planı değil. Alanlar resmî liste değildir: haritadaki büyük parklar ve okullar seçildi. Kendi resmî alanını e-Devlet’ten öğrenebilirsin.';
-  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Çatı türü ve ağaçlar uydu resminden okundu; pencereler ve cami kubbeleri temsilîdir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
+  const source = $('source');
+  source.textContent = 'Bu bir gösterim, resmî tahliye planı değil. Toplanma alanları ';
+  source.append(link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', `Kadıköy Kaymakamlığının ${m.official} tarihli listesinden`),
+    ` alındı. Listedeki bazı alanların yeri haritada kesinleştirilemediği için yalnızca ${map.areas.length} tanesi gösteriliyor. Liste değişmiş olabilir: `,
+    link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
+  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
   bagList($('bag'));
 
   onResize(stage, resize);
@@ -347,6 +390,10 @@ function start(saved: Saved): void {
   hot?.snapshot(() => ({ debris, closed: Array.from(closed), round: randomRound, tab }));
   // Tarayıcı sınamaları için kanca (tests/browser.mjs)
   Object.assign(window, { __sim: { sim, plan, get debris() { return debris; }, get view() { return view; } } });
+}
+
+function link(href: string, text: string): HTMLAnchorElement {
+  return Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
 }
 
 interface Hot { snapshot(f: () => unknown): void; ready?(f: (d?: Saved) => void): void; data?: Saved }

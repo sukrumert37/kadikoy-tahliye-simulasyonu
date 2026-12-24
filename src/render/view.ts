@@ -14,6 +14,10 @@ export interface MapView {
   setClosures(debris: Debris[], closed: Set<number>): void;
   /** null: kişiler gizlenir. */
   setPeople(sim: Simulation | null): void;
+  /** Her yol parçasını `colors[classes[i]]` rengine boyar; null: yollar kendi renginde. */
+  setRoads(classes: ArrayLike<number> | null, colors: string[]): void;
+  /** Alçak bölgeyi gösterir ya da gizler. */
+  setLow(on: boolean): void;
   /** Evden toplanma alanına çizilecek yol [x0, y0, x1, y1, …]; null: çizgi yok. */
   setRoute(pts: number[] | null): void;
   /** Verilen noktaların hepsini kadraja alır. */
@@ -31,3 +35,7 @@ export interface MapView {
 export const PHASE_COLORS = ['#4d5a63', '#f05a00', '#6d2fd8', '#00703c'];
 
 export const ROUTE_COLOR = '#f05a00';
+export const LOW_COLOR = '#1b62b5';
+
+/** Ekran noktası başına piksel: ekranın kendi keskinliği, toplam `budget` pikseli aşmayacak kadar. */
+export const sharpness = (w: number, h: number, budget: number) => Math.max(1, Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(budget / (w * h || 1))));

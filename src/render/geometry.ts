@@ -24,6 +24,31 @@ export function flatPolygons(polys: number[][], y = 0): THREE.BufferGeometry {
   return geometry(pos);
 }
 
+/** Delikli çokgenler: [dış çizgi, delikler…] */
+export function flatRegions(regions: number[][][]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const [rim, ...inner] of regions) {
+    const p = ring(rim), holes = inner.map(ring), all = holes.reduce((a, h) => a.concat(h), p);
+    for (const tri of THREE.ShapeUtils.triangulateShape(p, holes)) for (const k of tri) pos.push(all[k].x, 0, -all[k].y);
+  }
+  return geometry(pos);
+}
+
+/** Yolların üstüne boyanacak şeritler; `owner` her köşenin hangi yola ait olduğunu verir. */
+export function edgeRibbons(edges: Edge[]): { geometry: THREE.BufferGeometry; owner: number[] } {
+  const pos: number[] = [], owner: number[] = [];
+  edges.forEach((e, i) => {
+    const w = Math.max(e.width, 4.5);
+    for (let k = 0; k + 1 < e.cum.length; k++) {
+      const L = e.cum[k + 1] - e.cum[k] || 1, x = e.pts[2 * k], y = e.pts[2 * k + 1], X = e.pts[2 * k + 2], Y = e.pts[2 * k + 3];
+      const ox = ((X - x) / L) * w * 0.3, oy = ((Y - y) / L) * w * 0.3; // uçlar biraz uzar: köşede boşluk kalmaz
+      quad(pos, x - ox, y - oy, X + ox, Y + oy, w);
+      while (owner.length < pos.length / 3) owner.push(i);
+    }
+  });
+  return { geometry: geometry(pos), owner };
+}
+
 /** Çokgenlerin kenarlarından aşağı inen duvarlar (maketin kesiti, rıhtım). */
 export function skirts(polys: number[][], top: number, bottom: number): THREE.BufferGeometry {
   const pos: number[] = [];
