@@ -1,0 +1,23 @@
+{
+  "name": "kadikoy-tahliye",
+  "version": "1.0.0",
+  "description": "Gerçek harita verisiyle Kadıköy tahliye simülasyonu",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}

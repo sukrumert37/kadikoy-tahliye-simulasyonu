@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kadıköy tahliye simülasyonu</title>
+<meta name="claude:search" content="Kadıköy merkezinin gerçek harita verisinden kurulmuş 3B maketi üzerinde afet tahliye simülasyonu. 1.000 kişi binalardan çıkıp en yakın toplanma alanına yürür; haritaya dokunarak yola enkaz bırakılır ve tahliye süresinin değişimi izlenir. Beyaz bina maketi, yeşil toplanma alanı tabelaları, tahliye eğrisi.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+</head>
+<body>
+<main id="map" aria-label="Kadıköy merkezinin 3B haritası">
+  <canvas id="view"></canvas>
+  <div id="labels"></div>
+  <p id="tip" hidden></p>
+  <p id="loading">Harita kuruluyor</p>
+  <div id="camera" role="group" aria-label="Görünüm">
+    <button id="zoomIn" aria-label="Yakınlaş">+</button>
+    <button id="zoomOut" aria-label="Uzaklaş">−</button>
+    <button id="turn" aria-label="Haritayı döndür"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 1 2.6 5.4M5 19v-4.5h4.5"/></svg></button>
+  </div>
+  <div id="transport" role="group" aria-label="Zaman">
+    <button id="play">Tahliyeyi başlat</button>
+    <output id="clock" aria-label="Geçen süre">00:00</output>
+    <div id="speeds" role="group" aria-label="Hız"></div>
+    <button id="restart">Başa al</button>
+  </div>
+</main>
+<aside id="panel">
+  <header>
+    <h1>Kadıköy tahliye simülasyonu</h1>
+    <p id="result"></p>
+    <div id="crowd"></div>
+  </header>
+  <section>
+    <p id="impact" aria-live="polite"></p>
+    <div id="chart"></div>
+  </section>
+  <section>
+    <div class="head"><h2>Senaryoyu değiştir</h2><button id="clear">Temizle</button></div>
+    <p>Haritada bir yola dokun, oraya enkaz düşsün. Enkaza yeniden dokunursan kalkar.</p>
+    <div class="row">
+      <button id="random">10 rastgele enkaz</button>
+      <button id="coast" aria-pressed="false">Kıyıyı kapat</button>
+    </div>
+    <p class="small">“Kıyıyı kapat”, deniz kenarındaki toplanma alanlarını devre dışı bırakır. Tsunami riski varsa bu alanlar uygun olmayabilir.</p>
+  </section>
+  <section>
+    <h2>Toplanma alanları</h2>
+    <ul id="areas"></ul>
+  </section>
+  <section>
+    <h2>Sınırları</h2>
+    <p>Bu bir gösterim, gerçek tahliye planı değil. Alanlar resmî liste değildir: haritadaki büyük parklar ve okullar seçildi. Kendi resmî alanını e-Devlet’ten öğrenebilirsin.</p>
+    <p id="facts"></p>
+    <p class="small">Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a></p>
+  </section>
+</aside>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
