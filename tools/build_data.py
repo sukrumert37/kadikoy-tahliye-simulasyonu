@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """OSM verisini simülasyonun kullandığı tek JSON dosyasına çevirir.
 
-  python3 tools/fetch_osm.py 40.978 29.018 40.996 29.045 veri 3
-  python3 tools/build_satellite.py src/data/uydu.jpg
+  python3 tools/fetch_osm.py 40.9735 29.018 40.9985 29.0505 veri 4
+  python3 tools/build_satellite.py veri/uydu.png
   curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
-  python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json src/data/uydu.jpg veri/dem.tif
+  python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json veri/uydu.png veri/dem.tif src/data/uydu.jpg
 
 Koordinatlar: merkeze göre desimetre tam sayı, x doğu, y kuzey.
 """
-import collections, json, math, pickle, random, sys
+import collections, json, math, pathlib, pickle, random, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import linemerge, polygonize, unary_union
+from shapely.ops import linemerge, unary_union
 from shapely.validation import make_valid
+from ground import Ground
+from sharpen import sharpen
 
-LAT0, LON0 = 40.987, 29.0315
-S, W, N, E = 40.978, 29.018, 40.996, 29.045
+S, W, N, E = 40.9735, 29.018, 40.9985, 29.0505
+LAT0, LON0 = (S + N) / 2, (W + E) / 2  # (0,0) noktası haritanın tam ortası olmalı
 KX, KY = 111320 * math.cos(math.radians(LAT0)), 111050
 
 CLASSES = {  # yol türü -> (sınıf, genişlik m)
@@ -32,10 +34,8 @@ for k in ("primary", "secondary", "tertiary"):
 
 NOT_HOUSING = {"mosque", "church", "school", "industrial", "roof", "construction", "garage", "garages",
                "train_station", "kiosk", "service", "stadium", "grandstand", "university", "hangar"}
-AREA_LABELS = {"Kadıkoy Kız Teknik ve Meslek Lisesi": "Kadıköy Kız Teknik ve Meslek Lisesi", "Kadıköy Belediyesi": "Belediye yanındaki park",
-               "Kadıköy Belediyesi Gençlik Merkezi": "Gençlik Merkezi parkı",
-               "Moda Sahil Park": "Moda Sahil Parkı (batı)", "Moda Sahil Parkı": "Moda Sahil Parkı (doğu)"}
-
+LOW = 10  # m: bundan alçak yerler tsunamide su altında kalabilecek kadar alçak sayılır
+REACH = 0.72  # yıkılan binanın enkazı sokağa yüksekliğinin bu kadarı yayılır (Elbistan 2023, doi.org/10.3390/su17031254)
 FOOD = {"restaurant", "cafe", "bar", "pub", "fast_food", "pharmacy", "bank", "ice_cream"}
 LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtlarından
     ("Boğa Heykeli", 40.99049, 29.02921), ("Kadıköy İskelesi", 40.99312, 29.02264), ("Haldun Taner Sahnesi", 40.99188, 29.02303),
@@ -51,8 +51,8 @@ def dm(pts): return [round(v * 10) for p in pts for v in p[:2]]
 
 class Satellite:
     """Uydu resminden harita noktasının rengi."""
-    def __init__(self, path, x0, y0, x1, y1):
-        self.im = Image.open(path).convert("RGB"); self.px = self.im.load()
+    def __init__(self, im, x0, y0, x1, y1):
+        self.im = im; self.px = im.load()
         self.x0, self.y1 = x0, y1
         self.sx, self.sy = self.im.width / (x1 - x0), self.im.height / (y1 - y0)
     def at(self, x, y):
@@ -68,28 +68,14 @@ class Satellite:
         cs = [self.at(*p) for p in pts or [core.representative_point().coords[0]]]
         return [sum(v) / len(cs) for v in zip(*cs)]
 
-class Ground:
-    """Copernicus DEM GLO-30 yükseklikleri. Yüzey modelidir: ağaç ve çatıları da görür, bu yüzden alanın alçak beşte biri zemin sayılır."""
-    def __init__(self, path):
-        import rasterio
-        with rasterio.open(path) as ds: self.z, self.t = ds.read(1), ds.transform
-
-    def at(self, x, y):
-        return float(self.z[int((LAT0 + y / KY - self.t.f) / self.t.e), int((LON0 + x / KX - self.t.c) / self.t.a)])
-
-    def under(self, g):
-        a, b, c, d = g.bounds
-        v = [self.at(x, y) for x in np.arange(a, c, 12) for y in np.arange(b, d, 12) if g.contains(Point(x, y))]
-        return round(float(np.percentile(v, 20)), 1)
-
-def main(src, out, photo, dem):
-    ground = Ground(dem)
+def main(src, out, photo, dem, sharp):
     nodes, ways, rels, ntags, latest = pickle.load(open(src, "rb"))
     P = {i: xy(p) for i, p in nodes.items()}
     x0, y0 = xy((S, W)); x1, y1 = xy((N, E))
     frame = box(x0, y0, x1, y1)
     inside = lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1
-    sat = Satellite(photo, x0, y0, x1, y1)
+    raw_photo = Image.open(photo).convert("RGB")
+    sat = Satellite(raw_photo.filter(ImageFilter.UnsharpMask(3.2, 130, 1)), x0, y0, x1, y1)
     names, name_ix = [], {}
     def nm(s):
         if not s: return -1
@@ -151,10 +137,11 @@ def main(src, out, photo, dem):
     if hasattr(land, "geoms"): land = max((g for g in land.geoms if g.geom_type == "Polygon"), key=lambda g: g.area)
 
     # Harita, kenarları kesilmiş bir maket gibi çizilir: her şey çerçeveye kırpılır.
-    def clipped(g, tol):
+    def parts_of(g):
         g = g.intersection(frame)
-        gs = [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 20]
-        return [dm(list(q.simplify(tol).exterior.coords)[:-1]) for q in gs]
+        return [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 20]
+    def clipped(g, tol): return [dm(list(q.simplify(tol).exterior.coords)[:-1]) for q in parts_of(g)]
+    def with_holes(g, tol): return [[dm(list(r.coords)[:-1]) for r in (q.exterior, *q.interiors) if r.length > 60] for q in (k.simplify(tol) for k in parts_of(g))]
 
     # --- alan çokgenleri ---
     def poly(nd):
@@ -164,15 +151,7 @@ def main(src, out, photo, dem):
         if hasattr(g, "geoms"):
             g = max((q for q in g.geoms if q.geom_type == "Polygon"), key=lambda q: q.area, default=None)
         return g
-    greens, water, blds, areas, plazas = [], [], [], [], []
-
-    def gather(g, t):
-        """Toplanma alanı sayılacak kadar büyük park ve okullar; özel okullar her zaman açık olmayabileceğinden alınmaz."""
-        park = t.get("leisure") == "park" and g.area >= 4000
-        school = t.get("amenity") == "school" and g.area >= 3500 and "Özel" not in t.get("name", "")
-        if (park or school) and frame.contains(g.centroid):
-            areas.append((g, t.get("name") or "Adsız park", "park" if park else "okul"))
-
+    greens, water, blds, plazas = [], [], [], []
     bways = [(nd, t, []) for nd, t in ways.values() if "building" in t]
     for m, t in rels.values():
         if "building" in t:
@@ -243,21 +222,37 @@ def main(src, out, photo, dem):
             kind = 1 if t.get("leisure") == "pitch" else 0
             if g.area > 60: greens += [[kind, q] for q in clipped(g, 0.5)]
         elif t.get("highway") == "pedestrian" and t.get("area") == "yes": plazas += clipped(g, 0.4)
-        gather(g, t)
-    for m, t in rels.values():  # sınırı birden çok çizgiden oluşan park ve okullar
-        if t.get("leisure") != "park" and t.get("amenity") != "school": continue
-        lines = [LineString([P[i] for i in ways[r][0] if i in P]) for k, r, role in m
-                 if k == "way" and role in ("outer", "") and r in ways and sum(i in P for i in ways[r][0]) > 1]
-        for g in polygonize(unary_union(lines)) if lines else []: gather(g, t)
+
+    # --- zemin, alçak bölge ve resmî toplanma alanları ---
+    ground = Ground(dem, list(zip(shapes, heights)), land, frame, lambda x, y: (LAT0 + y / KY, LON0 + x / KX))
+    low = ground.low(LOW, box(x0 - 900, y0 - 900, x1 + 900, y1 + 900).difference(land)).intersection(land)
+    low = low.buffer(8).buffer(-8).intersection(land)
+    official = json.loads((pathlib.Path(__file__).parent / "resmi_alanlar.json").read_text())
+    works = [g for nd, t in ways.values() if t.get("landuse") == "construction" and (g := poly(nd))]
     npos = {k: Point(P[i]) for i, k in ids.items()}
     aout = []
-    for g, name, kind in sorted(areas, key=lambda a: -a[0].area):
+    for a in official["alanlar"]:
+        g = unary_union([poly(ways[i][0]) for i in a["cizgi"]]).buffer(1).buffer(-1).intersection(frame)
+        if hasattr(g, "geoms"): g = max(g.geoms, key=lambda q: q.area)
         near = g.buffer(12)
         src_nodes = [k for k, p in npos.items() if near.contains(p)] or [min(npos, key=lambda k: npos[k].distance(g))]
         c = g.representative_point()
-        aout.append({"name": AREA_LABELS.get(name, name), "kind": kind, "m2": round(g.area),
-                     "coastal": g.distance(main_coast) < 50, "elev": ground.under(g), "c": dm([(c.x, c.y)]), "src": src_nodes,
-                     "poly": max(clipped(g, 0.5), key=len)})
+        built = unary_union([shapes[j] for j in tree.query(g)]).intersection(g).area
+        aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),
+                     "coastal": g.distance(main_coast) < 50, "elev": ground.under(g), "low": low.intersection(g).area > .3 * g.area,
+                     **({"approx": True} if a.get("yaklasik") else {}),
+                     "c": dm([(c.x, c.y)]), "src": src_nodes, "poly": max(clipped(g, 0.5), key=len)})
+        busy = sum(q.intersection(g).area for q in works)
+        if busy > .1 * g.area: print("DİKKAT, şantiye:", a["ad"], round(busy / g.area, 2))
+
+    # --- yolların enkaz riski: iki yandaki binaların enkazı yolun ortasını ne kadar aşar (0-100) ---
+    for e, line in zip(edges, road_lines):
+        n = max(1, round(line.length / 8)); total = 0
+        for k in range(n):
+            p = line.interpolate((k + .5) / n, normalized=True)
+            hits = sorted((max(0, 1 - shapes[j].distance(p) / (REACH * heights[j])) for j in map(int, tree.query(p.buffer(30))) if heights[j] > 5), reverse=True)
+            total += sum(hits[:2]) / 2
+        e.append(round(100 * total / n))
     places = []
     for i, t in ntags.items():
         if t.get("place") in ("suburb", "neighbourhood", "quarter") and "name" in t and inside(P[i]):
@@ -282,6 +277,17 @@ def main(src, out, photo, dem):
             trees.append((px, py))
         y += 7.5
 
+    # --- uydu resmi: harita çizgileriyle keskinleştirilir, çatı renkleri keskin resimden okunur ---
+    ring = lambda q: Polygon([(q[k] / 10, q[k + 1] / 10) for k in range(0, len(q), 2)]).buffer(0)
+    street = lambda f: [r.buffer(e[3] / 20 + 0.6) for e, r in zip(edges, road_lines) if f(e[2])]
+    roof = lambda f: [g for g, b in zip(shapes, blds) if f(b[5])]
+    sharpen(raw_photo, frame, [
+        [ring(q) for k, q in greens if k == 0], street(lambda c: c > 4), street(lambda c: c <= 4), [ring(q) for k, q in greens if k == 1],
+        [ring(q) for q in water] + parts_of(frame.difference(land)),
+        roof(lambda k: k == TILED), roof(lambda k: k != TILED)], shapes, sharp)
+    crisp = Satellite(Image.open(sharp).convert("RGB"), x0, y0, x1, y1)
+    for g, b in zip(shapes, blds): b[6] = sum(round(v) << n for v, n in zip(crisp.mean(g), (16, 8, 0)))
+
     # --- raylar ve yaya geçitleri ---
     rails, crossings = [], []
     for nd, t in ways.values():
@@ -300,18 +306,21 @@ def main(src, out, photo, dem):
     places += [[name, *dm([xy((la, lo))]), kind] for name, la, lo, kind in SERVICES]
     npts = [0] * (2 * len(ids))
     for i, k in ids.items(): npts[2 * k], npts[2 * k + 1] = (round(v * 10) for v in P[i])
-    data = {"meta": {"place": "Kadıköy, İstanbul", "date": latest[:10], "bounds": dm([(x0, y0), (x1, y1)]), "origin": [LAT0, LON0], "perDegree": [round(KX, 1), round(KY, 1)],
+    data = {"meta": {"place": "Kadıköy, İstanbul", "date": latest[:10], "official": official["tarih"], "bounds": dm([(x0, y0), (x1, y1)]), "origin": [LAT0, LON0], "perDegree": [round(KX, 1), round(KY, 1)],
                      "buildings": len(blds), "buildingsWithLevels": tagged},
             "names": names, "nodes": npts, "edges": edges, "buildings": blds,
             "land": clipped(land, 0.6), "greens": greens, "water": water,
-            "plazas": plazas, "areas": aout, "places": places,
+            "plazas": plazas, "low": with_holes(low, 3), "ground": ground.grid(frame, 40),
+            "areas": aout, "outside": [[a["ad"], *dm([xy(a["yer"])])] for a in official["harita_disi"]], "places": places,
             "trees": dm(trees), "rails": rails, "crossings": crossings}
     json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"düğüm {len(ids)}, yol parçası {len(edges)}, ağ {kept/1000:.1f} km, bağlantısız atılan {lost/1000:.1f} km")
     print(f"bina {len(blds)}, kat etiketli {tagged}, konut sayılan {sum(b[2] for b in blds)}")
     print("kıyı parçaları", [round(g.length) for g in parts], "kara km2", round(land.area / 1e6, 2))
-    for a in aout: print(f"  {a['name']} | {a['kind']} | {a['m2']} m2 | kıyı {a['coastal']} | rakım {a['elev']} m | giriş {len(a['src'])}")
+    for a in aout: print(f"  {a['no']} {a['name']} | {a['kind']} | {a['m2']} m2 | kıyı {a['coastal']} | rakım {a['elev']} m | alçak {a['low']} | giriş {len(a['src'])}")
+    print(f"bina payı {ground.share:.2f} (ilişki {ground.fit:.2f}), alçak bölge {low.area / 1e6:.2f} km2")
+    print("enkaz riski", np.percentile([e[6] for e in edges], [5, 25, 50, 75, 95]))
     print(f"kiremit {sum(b[5] == 1 for b in blds)}, dükkânlı {len(with_shop)}, ağaç {len(trees)}, ray {len(rails)}, yaya geçidi {len(crossings)}")
     print("kat dağılımı", sorted(collections.Counter(round(b[1] / 10) for b in blds).items()), "duvar", collections.Counter("".join(b[7] for b in blds)))
 
-if __name__ == "__main__": main(*sys.argv[1:5])
+if __name__ == "__main__": main(*sys.argv[1:6])
