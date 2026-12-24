@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../src/data/kadikoy.json';
 import official from '../tools/resmi_alanlar.json';
-import { buildGraph } from '../src/sim/graph';
+import { buildGraph, nearestEdge } from '../src/sim/graph';
 import { advise, planRoute, unsafe, WALKERS } from '../src/sim/plan';
 import { insidePolygon, rng } from '../src/sim/random';
 import { computeRouting } from '../src/sim/routing';
@@ -75,6 +75,20 @@ describe('yakın ve güvenli alan önerisi', () => {
 });
 
 describe('harita verisi', () => {
+  it('en yakın yol araması uzak yolları elese de aynı sonucu verir', () => {
+    const r = rng(3);
+    for (let k = 0; k < 150; k++) {
+      const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), hit = nearestEdge(graph, x, y);
+      let best = Infinity;
+      for (const e of graph.edges) for (let i = 0; i + 1 < e.cum.length; i++) {
+        const [ax, ay, bx, by] = [e.pts[2 * i], e.pts[2 * i + 1], e.pts[2 * i + 2], e.pts[2 * i + 3]], L = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+        const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L));
+        best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+      }
+      expect(hit.dist).toBeCloseTo(best, 6);
+    }
+  });
+
   it('(0,0) çerçevenin tam ortasıdır; görünümler buna güvenir', () => {
     expect(Math.abs(map.meta.bounds[0] + map.meta.bounds[2])).toBeLessThanOrEqual(1);
     expect(Math.abs(map.meta.bounds[1] + map.meta.bounds[3])).toBeLessThanOrEqual(1);

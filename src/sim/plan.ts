@@ -25,6 +25,8 @@ export interface Plan {
   pts: number[];
   /** Sırayla geçilen adlı yollar */
   streets: string[];
+  /** Sırayla geçilen yol parçaları: [parça, girilen metre, çıkılan metre] */
+  way: [number, number, number][];
 }
 
 export interface Search {
@@ -64,7 +66,7 @@ export function planRoute(map: MapData, graph: Graph, x: number, y: number, walk
 
   const pts = [x, y, hit.x, hit.y];
   let meters = hit.dist, effort = hit.dist, narrow = 0;
-  const passed: { name: number; len: number }[] = [];
+  const passed: { name: number; len: number }[] = [], way: Plan['way'] = [];
   const pass = (i: number, len: number) => {
     const e: Edge = graph.edges[i];
     meters += len;
@@ -80,18 +82,20 @@ export function planRoute(map: MapData, graph: Graph, x: number, y: number, walk
     pts.push(p[0], p[1]);
   }
   pass(hit.edge, dir < 0 ? hit.s : first.len - hit.s);
+  way.push([hit.edge, hit.s, dir < 0 ? 0 : first.len]);
   let node = dir < 0 ? first.u : first.v;
   for (let ei = r.next[node]; ei >= 0; ei = r.next[node]) {
     const e = g.edges[ei], back = e.v === node && e.u !== node, n = e.cum.length;
     for (let k = 1; k < n; k++) { const j = back ? n - 1 - k : k; pts.push(e.pts[2 * j], e.pts[2 * j + 1]); }
     pass(ei, e.len);
+    way.push([ei, back ? e.len : 0, back ? 0 : e.len]);
     node = back ? e.u : e.v;
   }
   const streets: string[] = [];
   for (const { name, len } of passed) {
     if (name >= 0 && len >= 20 && streets[streets.length - 1] !== map.names[name]) streets.push(map.names[name]);
   }
-  return { area: r.area[node], meters, seconds: effort / walker.speed, narrow, pts, streets };
+  return { area: r.area[node], meters, seconds: effort / walker.speed, narrow, pts, streets, way };
 }
 
 export interface Advice {

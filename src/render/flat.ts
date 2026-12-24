@@ -31,7 +31,8 @@ export class FlatView implements MapView {
   private readonly roads: { path: Path2D; width: number; color: string }[];
   private readonly houses: { flat: Path2D; tiled: Path2D };
   /** Uydu görünümünde çatılar: aynı renktekiler tek yolda */
-  private readonly roofs: { path: Path2D; fill: string }[];
+  private roofs: { path: Path2D; fill: string }[] | null = null;
+  private readonly makeRoofs: () => { path: Path2D; fill: string }[];
   private readonly areas: Path2D[];
   private readonly low: Path2D;
   private readonly edges: Edge[];
@@ -93,13 +94,15 @@ export class FlatView implements MapView {
     };
     const houses = (tiled: boolean) => poly(map.buildings.filter((b) => (b[5] === 1) === tiled).reduce<number[][]>((a, b) => { a.push(...rings(b)); return a; }, []));
     this.houses = { flat: houses(false), tiled: houses(true) };
-    const tones = new Map<number, number[][]>();
-    for (const b of map.buildings) {
-      const tone = (b[6] & 0xf0f0f0) | 0x080808;
-      tones.set(tone, (tones.get(tone) || []).concat(rings(b)));
-    }
-    this.roofs = [];
-    tones.forEach((list, tone) => this.roofs.push({ path: poly(list), fill: `rgb(${tone >> 16},${(tone >> 8) & 255},${tone & 255})` }));
+    this.makeRoofs = () => {
+      const tones = new Map<number, number[][]>(), out: { path: Path2D; fill: string }[] = [];
+      for (const b of map.buildings) {
+        const tone = (b[6] & 0xf0f0f0) | 0x080808, list = tones.get(tone);
+        if (list) list.push(...rings(b)); else tones.set(tone, rings(b));
+      }
+      tones.forEach((list, tone) => out.push({ path: poly(list), fill: `rgb(${tone >> 16},${(tone >> 8) & 255},${tone & 255})` }));
+      return out;
+    };
     this.areas = map.areas.map((a) => poly([a.poly]));
     this.low = poly(map.low.reduce<number[][]>((a, r) => a.concat(r), []));
     this.edges = graph.edges;
@@ -141,6 +144,19 @@ export class FlatView implements MapView {
     this.moved(0);
   }
   dispose(): void { this.canvas.remove(); }
+
+  /** Yazdırılacak resme yer adı yazar. */
+  caption(x: number, y: number, text: string): void {
+    const c = this.ctx, [px, py] = this.project(x, y);
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.font = `800 22px ${FONT}`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(text).width / 2 + 10, at = Math.min(this.W - w - 4, Math.max(w + 4, px * this.W)), top = py * this.H - 52;
+    c.fillStyle = '#14272d';
+    c.fillRect(at - w, top, 2 * w, 34);
+    c.fillStyle = '#fff';
+    c.fillText(text, at, top + 19);
+  }
 
   pick(px: number, py: number): [number, number] | null {
     const x = this.x + ((px - 0.5) * this.W) / this.scale, y = this.y - ((py - 0.5) * this.H) / this.scale;
@@ -211,6 +227,7 @@ export class FlatView implements MapView {
     c.fill(this.houses.flat); c.fill(this.houses.tiled);
     c.restore();
     if (photo) {
+      if (!this.roofs) this.roofs = this.makeRoofs(); // yalnızca uyduya geçilince kurulur
       for (const r of this.roofs) { c.fillStyle = r.fill; c.fill(r.path); }
       c.lineWidth = 0.4;
       c.strokeStyle = 'rgba(0,0,0,.35)';

@@ -21,6 +21,8 @@ export interface Edge {
   pts: Float64Array;
   /** Her noktanın baştan uzaklığı */
   cum: Float64Array;
+  /** Yolu çevreleyen kutu: [batı, güney, doğu, kuzey] */
+  box: [number, number, number, number];
 }
 
 export interface Graph { n: number; edges: Edge[]; adj: number[][] }
@@ -36,10 +38,15 @@ export function buildGraph(map: MapData): Graph {
     }
     adj[u].push(i);
     adj[v].push(i);
+    const box: Edge['box'] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < pts.length; k += 2) {
+      box[0] = Math.min(box[0], pts[k]); box[1] = Math.min(box[1], pts[k + 1]);
+      box[2] = Math.max(box[2], pts[k]); box[3] = Math.max(box[3], pts[k + 1]);
+    }
     const mid = (cum.length >> 1) * 2;
     return {
       u, v, cls, width: width / 10, name, len: cum[cum.length - 1], factor: cls === STEPS ? STEPS_FACTOR : 1, risk: risk / 100,
-      low: inLow(map, (pts[mid] + pts[mid - 2]) / 2, (pts[mid + 1] + pts[mid - 1]) / 2), pts, cum,
+      low: inLow(map, (pts[mid] + pts[mid - 2]) / 2, (pts[mid + 1] + pts[mid - 1]) / 2), pts, cum, box,
     };
   });
   return { n, edges, adj };
@@ -50,7 +57,8 @@ export interface EdgeHit { edge: number; s: number; dist: number; x: number; y: 
 export function nearestEdge(g: Graph, x: number, y: number, usable: (e: Edge) => boolean = () => true): EdgeHit {
   const best: EdgeHit = { edge: -1, s: 0, dist: Infinity, x, y };
   g.edges.forEach((e, i) => {
-    if (!usable(e)) return;
+    // Kutusu bile bulunandan uzaksa noktalarına bakmaya gerek yok
+    if (e.box[0] - x >= best.dist || x - e.box[2] >= best.dist || e.box[1] - y >= best.dist || y - e.box[3] >= best.dist || !usable(e)) return;
     for (let k = 0; k + 1 < e.cum.length; k++) {
       const ax = e.pts[2 * k], ay = e.pts[2 * k + 1];
       const dx = e.pts[2 * k + 2] - ax, dy = e.pts[2 * k + 3] - ay;

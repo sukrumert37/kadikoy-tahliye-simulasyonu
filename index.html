@@ -77,13 +77,24 @@
   </div>
 
   <div id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
-    <header><p id="planResult" class="big" aria-live="polite"></p></header>
+    <header>
+      <p id="planResult" class="big" aria-live="polite"></p>
+      <p id="walkWay" hidden></p>
+      <button id="walk" class="go">Yola çıktım, yolu göster</button>
+      <div id="walkRow" hidden><button id="walkBlocked" class="go">Önüm kapalı</button><button id="walkEnd" class="go quiet">Bitir</button></div>
+    </header>
+    <section><p id="planNote" class="note" role="status" hidden></p></section>
+    <section id="walkInfo" hidden>
+      <p id="walkLow" class="warn" hidden>Alçak bölgedesin. Kuvvetli depremden sonra deniz kabarabilir: durma, denizden ve dereden uzağa yürü.</p>
+      <p><b>Program hasarı göremez, yalnızca haritayı bilir.</b> Yol tehlikeli görünüyorsa girme, “Önüm kapalı” düğmesine dokun. Binalardan, duvarlardan ve elektrik tellerinden uzak yürü; ekrana değil yola bak.</p>
+      <div class="row"><button id="walkFine">İyiyim mesajı yaz</button><a href="tel:112">112’yi ara</a></div>
+    </section>
+    <div id="planHome">
     <section>
       <div class="row">
         <button id="locate">Konumumu kullan</button>
         <button id="share">Aileme gönder</button>
       </div>
-      <p id="planNote" class="note" hidden></p>
       <h2>Kim yürüyecek?</h2>
       <div id="walkers" class="choice" role="group" aria-label="Kim yürüyecek?"></div>
     </section>
@@ -101,13 +112,19 @@
         <p class="small">Başka bir alanın yolunu görmek için haritadaki yeşil tabelasına dokun.</p>
         <p id="planScene" class="small" hidden>Simülasyon sekmesinde bıraktığın enkaz ve kapattığın alanlar bu yolu da etkiliyor.</p>
       </section>
-      <section>
-        <p class="small">Evinin yeri yalnızca bu cihazda saklanır, hiçbir yere gönderilmez. <button id="forget" class="link">Evimi unut</button></p>
-      </section>
     </div>
+    <section>
+      <h2>Ailenle anlaş</h2>
+      <p>Bölge dışında oturan bir yakınını seçin. Depremden sonra herkes ona mesaj yazsın, kimin iyi olduğunu o bilsin. Aramalar hattı doldurur, mesaj daha kolay geçer.</p>
+      <label class="field">Yakının adı<input id="kinName" maxlength="40" autocomplete="off"></label>
+      <label class="field">Telefonu<input id="kinPhone" type="tel" maxlength="20" autocomplete="off"></label>
+      <div class="row"><button id="fine">İyiyim mesajı yaz</button><button id="print">Planı yazdır</button></div>
+      <p id="stored" class="small" hidden>Evinin yeri ve yakınının telefonu yalnızca bu cihazda saklanır. Mesajı da sen gönderirsin, program kendiliğinden bir şey göndermez. <button id="forget" class="link">Hepsini sil</button></p>
+    </section>
     <section>
       <p class="small">Süreler hasarsız yollara göre yaklaşıktır. Yolu bugünden ailenle bir kez yürü ve <a href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi" target="_blank" rel="noopener">resmî alanını e-Devlet’ten doğrula</a>.</p>
     </section>
+    </div>
   </div>
 
   <div id="p-guide" role="tabpanel" aria-labelledby="t-guide" hidden>
@@ -136,10 +153,16 @@
       <p>Kuvvetli ya da uzun bir sarsıntı hissettiysen uyarı bekleme, hemen denizden ve dereden uzağa, yükseğe yürü. Deniz birkaç kez, saatler arayla kabarabilir; ilk dalga en büyüğü olmayabilir. Resmî açıklama gelene kadar kıyıya dönme.</p>
       <h2>Enkaz altında kalırsan</h2>
       <p>Gücünü koru, tozdan ağzını ve burnunu kapat. Sürekli bağırmak yerine düdük çal ya da boruya, duvara aralıklarla vur. Ateş yakma.</p>
+      <div class="row"><button id="whistle"></button></div>
+      <p class="small">Telefon üç kısa düdük sesi çalar, sonra dinleyebilmen için susar. Sesini sonuna kadar aç, kulağından uzak tut. Pilin 112 için kalsın diye bir dakikada kendiliğinden durur.</p>
+    </section>
+    <section>
+      <h2>Bugünden yap</h2>
+      <ul id="today" class="checks"></ul>
     </section>
     <section>
       <h2>Afet çantası</h2>
-      <ul id="bag"></ul>
+      <ul id="bag" class="checks"></ul>
       <p class="small">Suyu, yiyeceği, ilaçları ve pilleri altı ayda bir kontrol et. İşaretlerin bu cihazda kalır.</p>
     </section>
     <section id="guideSource">

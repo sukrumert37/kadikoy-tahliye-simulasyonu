@@ -11,7 +11,7 @@ import type { Debris, MapData } from './sim/types';
 import { EvacuationChart } from './ui/chart';
 import { Crowd } from './ui/crowd';
 import { clock, count, duration, within } from './ui/format';
-import { bagList } from './ui/guide';
+import { guide } from './ui/guide';
 import { Labels } from './ui/labels';
 import { memory } from './ui/memory';
 import { PlanPanel } from './ui/plan';
@@ -54,11 +54,25 @@ function start(saved: Saved): void {
     blocks: () => sim.blocks,
     closed: () => closed,
     show: (home, way, focus) => {
-      labels.setHome(home && tab === 'plan' ? home : null);
+      labels.setHome(home && tab === 'plan' ? home : null, plan.walking ? 'Sen' : 'Evin');
       view?.setRoute(tab === 'plan' && way ? way.pts : null);
       if (tab === 'plan' && way && focus) view?.show(way.pts.concat(map.areas[way.area].c.map((v) => v / 10)));
       renderHint();
+      renderClosures();
       renderState();
+    },
+    picture: (way) => {
+      // Yazdırmak için 2B harita: 3B görüntü kâğıtta okunmaz.
+      const flat = new FlatView(map, sim.graph, photo), W = 1000, H = 640;
+      flat.resize(W, H);
+      flat.setLook('maket');
+      flat.setRoute(way.pts);
+      const end = map.areas[way.area];
+      flat.show(way.pts.concat(end.c.map((v) => v / 10)));
+      flat.frame(0);
+      flat.caption(way.pts[0], way.pts[1], 'Ev');
+      flat.caption(end.c[0] / 10, end.c[1] / 10, end.name);
+      return flat.canvas.toDataURL('image/png');
     },
   });
   const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); else if (tab === 'plan') plan.pick(i); });
@@ -71,7 +85,7 @@ function start(saved: Saved): void {
     // Tahliye bittikten sonraki değişiklik kimseyi etkilemezdi: yeni senaryo baştan başlar.
     if (!playing && sim.time > 0 && finished()) sim.reset();
     sim.setClosures(debris, Array.from(closed));
-    view?.setClosures(debris, closed);
+    renderClosures();
     const f = sim.forecast(), c = sim.counts();
     const lost = f.filter((t) => t === Infinity).length;
     const delays = f.map((t, i) => t - baseline[i]).filter((d) => d > 5 && d < Infinity);
@@ -99,6 +113,12 @@ function start(saved: Saved): void {
     setPlaying(playing);
     renderLayer();
     if (tab === 'plan') plan.update(false);
+  }
+
+  /** Yürüyen kişinin haritasında simülasyonun hayalî enkazı görünmez, yalnızca kendi işaretleri görünür. */
+  function renderClosures(): void {
+    const own = tab === 'plan' ? plan.obstacles : null;
+    view?.setClosures(own ?? debris, own ? new Set() : closed);
   }
 
   // --- haritayı renklendirme ---
@@ -161,7 +181,7 @@ function start(saved: Saved): void {
       btn.setAttribute('aria-label', `${map.areas[i].name}: ${off ? 'aç' : 'kapat'}`);
       li.classList.toggle('off', off);
     });
-    labels.setState(tab === 'sim' ? arrived : null, closed, tab === 'plan' ? plan.chosen : -1);
+    labels.setState(tab === 'sim' ? arrived : null, tab === 'plan' && plan.walking ? new Set() : closed, tab === 'plan' ? plan.chosen : -1);
     chart.setTime(sim.time);
     $('clock').textContent = clock(sim.time);
     view?.setPeople(tab === 'sim' ? sim : null);
@@ -211,7 +231,7 @@ function start(saved: Saved): void {
   // --- sekmeler ---
   function renderHint(): void {
     const text = laggy ? 'Harita takılıyorsa sağdaki 2B düğmesine dokun'
-      : tab === 'plan' && !plan.home ? 'Haritada evine dokun'
+      : tab === 'plan' && !plan.home && !plan.walking ? 'Haritada evine dokun'
         : tab === 'sim' && !touched && !playing && !sim.time ? 'Bir yola dokun, oraya enkaz düşsün' : '';
     hint.textContent = text;
     hint.hidden = !text || !view;
@@ -264,7 +284,7 @@ function start(saved: Saved): void {
       down: (e) => { press = ++fingers === 1 ? e : null; tip.hidden = true; }, // iki parmak: yakınlaştırma
       cancel: () => { release(); press = null; },
       move: (e) => {
-        if (!e.mouse || e.held || tab === 'guide') return;
+        if (!e.mouse || e.held || tab === 'guide' || (tab === 'plan' && plan.walking)) return;
         cancelAnimationFrame(hovering);
         hovering = requestAnimationFrame(() => {
           const t = target(e);
@@ -278,7 +298,7 @@ function start(saved: Saved): void {
         release();
         const p = press;
         press = null;
-        if (!p || p.id !== e.id || tab === 'guide' || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
+        if (!p || p.id !== e.id || tab === 'guide' || (tab === 'plan' && plan.walking) || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
         const t = target(e);
         if (!t) return;
         if (tab === 'plan') {
@@ -363,7 +383,7 @@ function start(saved: Saved): void {
     ` alındı. Listedeki bazı alanların yeri haritada kesinleştirilemediği için yalnızca ${map.areas.length} tanesi gösteriliyor. Liste değişmiş olabilir: `,
     link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
   $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
-  bagList($('bag'));
+  guide();
 
   onResize(stage, resize);
   setTab(tab);
@@ -389,7 +409,7 @@ function start(saved: Saved): void {
 
   hot?.snapshot(() => ({ debris, closed: Array.from(closed), round: randomRound, tab }));
   // Tarayıcı sınamaları için kanca (tests/browser.mjs)
-  Object.assign(window, { __sim: { sim, plan, get debris() { return debris; }, get view() { return view; } } });
+  Object.assign(window, { __sim: { sim, map, plan, get debris() { return debris; }, get view() { return view; } } });
 }
 
 function link(href: string, text: string): HTMLAnchorElement {

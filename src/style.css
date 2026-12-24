@@ -132,7 +132,7 @@ header { background: var(--green); color: #fff; padding: 20px 24px 20px; }
 section { padding: 18px 24px 4px; }
 section:last-child { padding-bottom: 28px; }
 #p-plan section { padding-bottom: 0; }
-#p-plan > section:last-child { padding: 0 24px 28px; }
+#planHome > section:last-child { padding: 0 24px 28px; }
 h2 { font-size: 18px; font-weight: 800; margin: 0 0 8px; line-height: 1.2; }
 section p { margin: 0 0 12px; }
 .small { font-size: 14px; color: var(--soft); }
@@ -160,7 +160,8 @@ a { color: var(--green); }
 #clear { padding-left: 12px; }
 #clear:disabled { visibility: hidden; }
 .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 8px; margin-bottom: 12px; }
-.row button { min-height: 44px; border: 2px solid var(--deep); background: #fff; border-radius: 6px; padding: 4px 6px 0; font-weight: 600; }
+.row a { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+.row button, .row a { min-height: 44px; border: 2px solid var(--deep); background: #fff; border-radius: 6px; padding: 4px 6px 0; font-weight: 600; }
 .row button:hover:not(:disabled) { background: #e5edea; }
 .row [aria-pressed=true], .row [aria-pressed=true]:hover { background: var(--deep) !important; color: #fff; }
 #areas { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -171,7 +172,7 @@ a { color: var(--green); }
 #areas button { border: 0; background: none; min-height: 44px; min-width: 62px; padding: 0; text-align: right; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 #areas .off span { color: var(--soft); text-decoration: line-through; }
 
-@media (max-width: 960px) { body { grid-template-columns: minmax(0, 1fr) 300px; } header, section, #p-plan > section:last-child { padding-left: 18px; padding-right: 18px; } #top { padding-inline: 18px; } #tabs button { font-size: 14px; padding-inline: 6px; } .big { font-size: 23px; } #crowd dt { font-size: 13px; } }
+@media (max-width: 960px) { body { grid-template-columns: minmax(0, 1fr) 300px; } header, section, #planHome > section:last-child { padding-left: 18px; padding-right: 18px; } #top { padding-inline: 18px; } #tabs button { font-size: 14px; padding-inline: 6px; } .big { font-size: 23px; } #crowd dt { font-size: 13px; } }
 .choice { display: flex; border: 2px solid var(--deep); border-radius: 6px; overflow: hidden; margin-bottom: 14px; }
 .choice button { flex: 1; border: 0; background: #fff; min-height: 52px; padding: 5px 6px 1px; font-weight: 600; font-size: 15px; line-height: 1.15; }
 .choice button + button { border-left: 1px solid var(--deep); }
@@ -181,6 +182,17 @@ a { color: var(--green); }
 .why li::before { content: ""; position: absolute; left: 2px; top: 1px; }
 .why .ok::before { width: 6px; height: 12px; margin-left: 5px; border: solid var(--green); border-width: 0 3px 3px 0; transform: rotate(42deg); }
 .why .mind::before { content: "!"; width: 18px; height: 18px; border-radius: 50%; background: var(--orange); color: #1f0c00; font-weight: 800; font-size: 13px; line-height: 21px; text-align: center; }
+.go { display: block; width: 100%; min-height: 50px; margin-top: 16px; border: 0; border-radius: 6px; background: #fff; color: var(--green); font-weight: 800; font-size: 17px; padding: 5px 12px 1px; }
+.go:hover { background: #e5edea; }
+#walkRow { display: flex; }
+#walkRow .go { flex: 2; }
+#walkRow .go + .go { flex: 1; margin-left: 8px; }
+.go.quiet { background: none; color: #fff; box-shadow: inset 0 0 0 2px #fff; }
+#walkWay { margin: 10px 0 0; font-weight: 600; }
+.field { display: flex; align-items: center; margin-bottom: 10px; font-weight: 600; font-size: 15px; }
+.field input { flex: 1; font: inherit; font-weight: 400; font-size: 16px; min-height: 44px; margin-left: 12px; padding: 4px 10px 0; border: 2px solid var(--soft); border-radius: 6px; background: #fff; color: var(--ink); }
+.field { justify-content: space-between; }
+.field input { flex: 0 1 62%; }
 .links { list-style: none; margin: 0; padding: 0; }
 .links a { display: block; padding: 9px 0 7px; border-top: 1px solid var(--rule); }
 .warn { background: #fff0e3; border-left: 5px solid var(--orange); padding: 11px 12px 8px; font-weight: 600; font-size: 15px; }
@@ -189,9 +201,9 @@ a { color: var(--green); }
 #p-guide section:first-of-type h2:first-child { margin-top: 0; }
 #p-guide ol { margin: 0; padding-left: 22px; }
 #p-guide ol li { padding-left: 4px; margin-bottom: 7px; }
-#bag { list-style: none; margin: 0 0 10px; padding: 0; }
-#bag label { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--rule); }
-#bag input { width: 22px; height: 22px; margin: 0 12px 0 0; accent-color: var(--green); flex: none; }
+.checks { list-style: none; margin: 0 0 10px; padding: 0; }
+.checks label { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--rule); }
+.checks input { width: 22px; height: 22px; margin: 0 12px 0 0; accent-color: var(--green); flex: none; }
 
 @media (max-width: 760px) {
   #top { position: static; }
@@ -219,4 +231,23 @@ a { color: var(--green); }
   #speeds button { flex: 1; }
   #restart { border-top: 1px solid var(--rule) !important; justify-content: center; }
   #hint { left: 12px; right: 68px; bottom: 120px; width: auto; max-width: none; } /* sağdaki düğmelerin yanında kalsın */
+}
+
+/* kâğıda yazdırılan aile planı */
+#sheet { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { height: auto; background: #fff; }
+  body { display: block; }
+  body > * { display: none !important; }
+  body > #sheet { display: block !important; color: #000; font-size: 11.5pt; line-height: 1.35; }
+  #sheet h1 { font-size: 20pt; font-weight: 800; }
+  #sheet h2 { font-size: 13pt; margin: 14px 0 0; }
+  #sheet img { width: 100%; border: 1px solid #000; }
+  #sheet dl { display: grid; grid-template-columns: 48mm 1fr; margin: 12px 0; }
+  #sheet dt { font-weight: 800; }
+  #sheet dd { margin: 0 0 3px; }
+  #sheet ul { margin: 0; padding-left: 18px; }
+  .blanks { display: grid; grid-template-columns: 3fr 2fr; }
+  .blanks span { border-bottom: 1px solid #000; padding: 14px 0 0; margin-right: 12px; font-size: 9.5pt; }
 }

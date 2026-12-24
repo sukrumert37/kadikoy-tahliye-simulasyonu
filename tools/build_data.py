@@ -40,9 +40,10 @@ FOOD = {"restaurant", "cafe", "bar", "pub", "fast_food", "pharmacy", "bank", "ic
 LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtlarından
     ("Boğa Heykeli", 40.99049, 29.02921), ("Kadıköy İskelesi", 40.99312, 29.02264), ("Haldun Taner Sahnesi", 40.99188, 29.02303),
     ("Süreyya Operası", 40.98790, 29.02874), ("Şükrü Saracoğlu Stadyumu", 40.98816, 29.03575), ("Moda İskelesi", 40.97893, 29.02519),
-    ("Söğütlüçeşme Garı", 40.99065, 29.03791), ("Kadıköy Belediyesi", 40.99311, 29.03672)]
+    ("Söğütlüçeşme Garı", 40.99065, 29.03791), ("Kadıköy Belediyesi", 40.99311, 29.03672), ("Haydarpaşa Garı", 40.99610, 29.01852),
+    ("Müze Gazhane", 40.99649, 29.04304)]
 SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, 2), ("Florence Nightingale Hastanesi", 40.98166, 29.04153, 2),
-            ("Kadıköy İtfaiyesi", 40.99143, 29.03364, 3)]
+            ("Çağıner Hastanesi", 40.99615, 29.04508, 2), ("Kadıköy İtfaiyesi", 40.99143, 29.03364, 3)]
 FLAT, TILED, DOME = 0, 1, 2  # çatı türü
 WINDOWS, BLIND, HIDDEN, SHOP = "0123"  # duvar türü
 

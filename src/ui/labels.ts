@@ -52,8 +52,10 @@ export class Labels {
     });
   }
 
-  setHome(at: [number, number] | null): void {
+  /** Evin ya da yürüyen kişinin işareti */
+  setHome(at: [number, number] | null, text = 'Evin'): void {
     [this.home.x, this.home.y] = at ?? [NaN, 0];
+    if (this.home.el.textContent !== text) { this.home.el.textContent = text; this.home.w = 0; }
   }
 
   place(view: MapView, w: number, h: number): void {

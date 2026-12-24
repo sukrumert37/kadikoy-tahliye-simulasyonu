@@ -146,10 +146,64 @@ async function check({ name, viewport, touch = false, old = false }) {
   const shared = await state(() => window.__sim.plan.text());
   assert.match(shared, /Buluşma yeri: .+\nYol: .+\nOraya gidemezsek: .+\nHarita: https:\/\/www\.openstreetmap\.org\/\S+\nAcil çağrı: 112$/);
 
+  // Aile: yakının telefonu, mesaj ve yazdırılan sayfa
+  await page.fill('#kinName', '<b>Ayşe</b>'); await page.fill('#kinPhone', '0555 000 00 00');
+  await state(() => { window.print = () => { window.printed = (window.printed || 0) + 1; }; });
+  await page.click('#print');
+  await page.waitForFunction(() => window.printed === 1);
+  const sheet = await state(() => ({ text: document.getElementById('sheet').textContent, tags: document.querySelectorAll('#sheet b').length, w: document.querySelector('#sheet img').naturalWidth }));
+  assert.match(sheet.text, /Buluşma yeri.+Evden .+<b>Ayşe<\/b>, 0555 000 00 00/);
+  assert.equal(sheet.tags, 0, 'yazılan ad sayfaya kod olarak girmemeli');
+  assert.ok(sheet.w >= 1000, 'yazdırılan harita resmi oluşmalı');
+  await page.emulateMedia({ media: 'print' });
+  assert.equal(await page.isVisible('#map'), false);
+  assert.equal(await page.isVisible('#sheet'), true);
+  if (out && name === 'masaustu') await page.pdf({ path: `${out}/plan.pdf`, preferCSSPageSize: true, format: 'A4' });
+  await page.emulateMedia({ media: null });
+  assert.equal(await page.isVisible('#sheet'), false);
+  assert.match(await state(() => window.__sim.plan.fineText()), /^İyiyim\. Buluşma yerimiz: .+\.$/);
+
+  // Yola çıkınca: konum izlenir, hayalî enkaz sayılmaz, "önüm kapalı" yolu değiştirir
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.click('#walkers button:nth-child(1)');
+  await page.click('#walk');
+  await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
+  assert.equal(await page.isHidden('#planHome'), true);
+  assert.match(await text('walkWay'), /^Şimdi .+\./);
+  await settle();
+  await shot('7-yolda');
+  const route = () => state(() => JSON.stringify(window.__sim.plan.walk.plan.way));
+  const straight = await route();
+  await page.click('#walkBlocked');
+  assert.notEqual(await route(), straight, 'önüm kapalı deyince yol değişmeli');
+  await settle(300);
+  await shot('8-kapali');
+  assert.match(await state(() => window.__sim.plan.fineText()), /alanına yürüyorum\. Konumum: https/);
+  const goal = await state(() => { // alanın içindeki bir noktaya yürü
+    const { plan, map } = window.__sim, { origin, perDegree } = map.meta, a = map.areas[plan.walk.target];
+    return { latitude: origin[0] + a.c[1] / 10 / perDegree[1], longitude: origin[1] + a.c[0] / 10 / perDegree[0] };
+  });
+  await context.setGeolocation(goal);
+  await page.waitForFunction(() => /toplanma alanındasın/.test(document.getElementById('planResult').textContent));
+  assert.match(await state(() => window.__sim.plan.fineText()), /toplanma alanındayım\./);
+  await page.click('#walkEnd');
+  assert.equal(await page.isVisible('#planHome'), true);
+  assert.match(await text('planResult'), /evinden yürüyerek/);
+  await context.setGeolocation({ latitude: 41.2, longitude: 29.5 }); // harita dışı
+  await settle(2200); // önceki konum bu süre geçerli sayılır
+  await page.click('#walk');
+  await page.waitForFunction(() => /Haritanın dışındasın/.test(document.getElementById('planNote').textContent));
+  await page.click('#walkEnd');
+
   // Rehber
   await page.click('#t-guide');
   assert.equal(await page.getAttribute('#call', 'href'), 'tel:112');
   await page.click('#bag li:first-child label');
+  await page.click('#today li:nth-child(2) label');
+  await page.click('#whistle');
+  assert.equal(await text('whistle'), 'Düdüğü durdur');
+  await page.click('#whistle');
+  assert.equal(await text('whistle'), 'Düdük sesi çal');
   await shot('5-rehber');
   if (out && viewport.width < 760) await page.screenshot({ path: `${out}/${name}-5-rehber-tam.png`, fullPage: true });
 
@@ -159,6 +213,8 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.ok(await state(() => window.__sim.plan.home), 'ev hatırlanmalı');
   await page.click('#t-guide');
   assert.equal(await page.isChecked('#bag li:first-child input'), true, 'çanta işareti hatırlanmalı');
+  assert.equal(await page.isChecked('#today li:nth-child(2) input'), true, 'yapılacaklar hatırlanmalı');
+  assert.equal(await page.inputValue('#kinPhone'), '0555 000 00 00');
   await page.click('#t-sim');
 
   if (!old) { // elle 2B'ye geçiş ve ekran kartı bağlantısının kopması
