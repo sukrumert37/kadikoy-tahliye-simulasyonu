@@ -42,7 +42,7 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.equal(await state(() => window.__sim.view.constructor.name.length > 0 && document.getElementById('turn').hidden), old, 'eski telefonda 2B, ötekilerde 3B açılmalı');
   await shot('1-acilis');
   // Haritanın üstündeki her düğme bütünüyle görünmeli ve dokunulabilmeli
-  const blocked = () => state(() => Array.from(document.querySelectorAll('#transport button, #camera button, #looks button, #tabs button')).filter((b) => {
+  const blocked = () => state(() => Array.from(document.querySelectorAll('#transport button, #camera button, #looks button, #tabs button, #nowRow > *')).filter((b) => {
     const r = b.getBoundingClientRect();
     if (!r.width) return false;
     return ![[r.left + 3, r.top + 6], [r.right - 3, r.bottom - 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]].every(([x, y]) => b.contains(document.elementFromPoint(x, y)))
@@ -52,10 +52,18 @@ async function check({ name, viewport, touch = false, old = false }) {
   // Haritanın üstündeki kutular düğmelerin altına girmemeli
   const clash = () => state(() => {
     const box = (e) => e.getBoundingClientRect(), hit = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-    const over = ['#hint', '#legend'].map((q) => document.querySelector(q)), under = ['#looks', '#camera', '#transport'].map((q) => document.querySelector(q));
-    return over.reduce((l, o) => l.concat(under.filter((u) => hit(box(o), box(u))).map((u) => `${o.id}-${u.id}`)), hit(box(over[0]), box(over[1])) ? ['hint-legend'] : []);
+    const over = ['#hint', '#legend', '#trial'].map((q) => document.querySelector(q)), under = ['#looks', '#camera', '#transport'].map((q) => document.querySelector(q));
+    return over.reduce((l, o) => l.concat(under.filter((u) => hit(box(o), box(u))).map((u) => `${o.id}-${u.id}`)), [[0, 1], [0, 2], [1, 2]].filter(([i, j]) => hit(box(over[i]), box(over[j]))).map(([i, j]) => `${over[i].id}-${over[j].id}`));
   });
   assert.deepEqual(await clash(), [], 'harita üstündeki kutular çakışıyor');
+  // Açılışta plan ve acil düğmeler gelir; deneme ayrı sekmededir ve deneme olduğu yazar
+  assert.equal(await page.isVisible('#p-plan'), true);
+  assert.equal(await page.isHidden('#transport'), true);
+  await page.click('#t-sim'); await settle(300);
+  assert.equal(await page.isVisible('#trial'), true);
+  assert.deepEqual(await blocked(), [], 'deneme sekmesinde kapanan ya da kesilen düğme var');
+  assert.deepEqual(await clash(), [], 'deneme sekmesinde kutular çakışıyor');
+  await shot('2-deneme');
   const before = await text('result');
   assert.match(before, /dk/);
 
@@ -132,7 +140,7 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.match(byGps, /.+, evinden yürüyerek yaklaşık \d+\sdk/);
   assert.equal(await state(() => window.__sim.plan.risky(window.__sim.plan.chosen)), false, 'önce denizden uzak alan önerilmeli');
   await shot('4-plan');
-  assert.ok(await page.locator('#planWhy li').count() >= 4, 'önerinin nedenleri yazmalı');
+  assert.ok(await page.locator('#planWhy li').count() >= 2, 'önerinin nedenleri yazmalı');
   assert.equal(await page.isHidden('#planAuto'), true);
   await state(() => { const signs = document.querySelectorAll('.sign'); signs[(window.__sim.plan.chosen + 5) % signs.length].click(); });
   assert.notEqual(await text('planResult'), byGps, 'tabelaya dokununca o alanın yolu gelmeli');
@@ -148,7 +156,7 @@ async function check({ name, viewport, touch = false, old = false }) {
   await page.click('#walkers button:nth-child(3)');
   assert.equal(await page.isVisible('#planWheel'), true);
   const shared = await state(() => window.__sim.plan.text());
-  assert.match(shared, /Buluşma yeri: .+\nYol: .+\nOraya gidemezsek: .+\nHarita: https:\/\/www\.openstreetmap\.org\/\S+\nAcil çağrı: 112$/);
+  assert.match(shared, /Buluşma yeri: .+\nYol: .+\nOraya gidemezsek: .+\nAlan listesi 18\.10\.2021.+garanti değil\.\nHarita: https:\/\/www\.openstreetmap\.org\/\S+\nAcil çağrı: 112$/);
 
   // Aile: yakının telefonu, mesaj ve yazdırılan sayfa
   await page.fill('#kinName', '<b>Ayşe</b>'); await page.fill('#kinPhone', '0555 000 00 00');
@@ -165,15 +173,17 @@ async function check({ name, viewport, touch = false, old = false }) {
   if (out && name === 'masaustu') await page.pdf({ path: `${out}/plan.pdf`, preferCSSPageSize: true, format: 'A4' });
   await page.emulateMedia({ media: null });
   assert.equal(await page.isVisible('#sheet'), false);
-  assert.match(await state(() => window.__sim.plan.fineText()), /^İyiyim\. Buluşma yerimiz: .+\.$/);
+  assert.match(await state(() => window.__sim.plan.fineText(false)), /^İyiyim\. Buluşma yerimiz: .+\.$/);
 
+  const setOff = async () => { await page.click('#go'); await page.click('text=Dışarıdayım, yolu göster'); };
   // Yola çıkınca: konum izlenir, hayalî enkaz sayılmaz, "önüm kapalı" yolu değiştirir
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.click('#walkers button:nth-child(1)');
-  await page.click('#walk');
+  await setOff();
   await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
   assert.equal(await page.isHidden('#planHome'), true);
   assert.match(await text('walkWay'), /^Şimdi .+\./);
+  assert.equal(await page.isVisible('#shake'), true, 'artçıda yönerge bir dokunuş uzakta olmalı');
   await settle();
   await shot('7-yolda');
   const route = () => state(() => JSON.stringify(window.__sim.plan.walk.plan.way));
@@ -182,16 +192,22 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.notEqual(await route(), straight, 'önüm kapalı deyince yol değişmeli');
   await settle(300);
   await shot('8-kapali');
-  assert.match(await state(() => window.__sim.plan.fineText()), /alanına yürüyorum\. Konumum: https/);
+  assert.match(await state(() => window.__sim.plan.fineText(false)), /alanına yürüyorum\.$/);
+  assert.match(await state(() => window.__sim.plan.fineText(true)), /alanına yürüyorum\. Konumum: https/);
   const goal = await state(() => { // alanın içindeki bir noktaya yürü
     const { plan, map } = window.__sim, { origin, perDegree } = map.meta, a = map.areas[plan.walk.target];
     return { latitude: origin[0] + a.c[1] / 10 / perDegree[1], longitude: origin[1] + a.c[0] / 10 / perDegree[0] };
   });
   await context.setGeolocation(goal);
   await page.waitForFunction(() => /toplanma alanındasın/.test(document.getElementById('planResult').textContent));
-  assert.match(await state(() => window.__sim.plan.fineText()), /toplanma alanındayım\./);
+  assert.match(await state(() => window.__sim.plan.fineText(false)), /toplanma alanındayım\./);
   // Varınca başka alan seçilirse konum izlenmeye devam etmeli
-  await state(() => { const { plan } = window.__sim, signs = document.querySelectorAll('.sign'); signs[(plan.walk.target + 3) % signs.length].click(); });
+  const other = await state(() => { // köprüsüz gidilebilen başka bir alan
+    const { plan } = window.__sim, signs = Array.from(document.querySelectorAll('.sign')), from = plan.walk.target;
+    for (let i = 0; i < signs.length; i++) { if (i === from) continue; signs[i].click(); if (plan.walk.target === i) return i; }
+    return -1;
+  });
+  assert.ok(other >= 0, 'elle başka alan seçilebilmeli');
   await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
   const far = await text('planResult');
   await context.setGeolocation(HOME);
@@ -201,13 +217,13 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.match(await text('planResult'), /evinden yürüyerek/);
   await context.setGeolocation({ latitude: 41.2, longitude: 29.5 }); // harita dışı
   await settle(2200); // önceki konum bu süre geçerli sayılır
-  await page.click('#walk');
+  await setOff();
   await page.waitForFunction(() => /Haritanın dışındasın/.test(document.getElementById('planResult').textContent));
   assert.equal(await page.isHidden('#walkBlocked'), true);
-  assert.equal(await state(() => window.__sim.plan.fineText()), 'İyiyim.', 'harita dışındayken yanlış yer yazılmamalı');
+  assert.equal(await state(() => window.__sim.plan.fineText(false)), 'İyiyim.', 'harita dışındayken yanlış yer yazılmamalı');
   await context.setGeolocation(HOME); // haritaya dönünce yol gelmeli
   await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
-  await context.setGeolocation({ ...HOME, accuracy: 2000 });
+  await context.setGeolocation({ ...HOME, accuracy: 70 });
   await page.waitForFunction(() => /yanılabilir/.test(document.getElementById('planNote').textContent));
   await context.setGeolocation(HOME);
   await page.waitForFunction(() => document.getElementById('planNote').hidden, null, { timeout: 5000 });

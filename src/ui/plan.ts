@@ -516,7 +516,7 @@ export class PlanPanel {
     if ('geolocation' in navigator) navigator.geolocation.clearWatch(w.watch);
   }
 
-  /** Bulunduğu yerden alana yolu yeniden hesaplar; o alana yol kalmadıysa başka alan seçer. */
+  /** Bulunduğu yerden alana yolu yeniden hesaplar; o alana gösterilebilecek yol yoksa nedenini söyleyip başka alan seçer. */
   private reroute(focus: boolean): void {
     const w = this.walk;
     if (!w || !w.at || w.arrived) return;
@@ -528,7 +528,10 @@ export class PlanPanel {
       const advice = advise(this.map, this.graph, x, y, who, blocks, anywhere);
       plan = advice.best;
       w.why = advice.why;
-      if (plan && w.target >= 0) this.say(`${this.map.areas[w.target].name} için yol kalmadı. Şimdi ${this.map.areas[plan.area].name} gösteriliyor.`);
+      if (plan && w.target >= 0) {
+        const bridge = planRoute(this.map, this.graph, x, y, who, blocks, { open: (a) => a === w.target });
+        this.say(`${this.map.areas[w.target].name}: ${bridge && bridge.passage ? 'yolu yalnızca köprü, tünel ya da alt geçitten geçiyor, bu yüzden gösterilmiyor' : 'açık yol kalmadı'}. Şimdi ${this.map.areas[plan.area].name} gösteriliyor.`);
+      }
     }
     w.plan = plan;
     if (plan) w.target = plan.area;

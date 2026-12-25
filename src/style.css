@@ -272,8 +272,8 @@ a { color: var(--green); }
   #panel { overflow: visible; }
   #transport { bottom: 12px; height: 50px; }
   #transport #play { min-width: 0; }
-  #transport button { padding-inline: 10px; font-size: 15px; }
-  #clock { font-size: 20px; padding-inline: 10px; }
+  #transport button { padding-inline: 8px; font-size: 14px; }
+  #clock { font-size: 19px; padding-inline: 8px; }
   #speeds button { padding-inline: 6px; min-width: 40px; }
   .place { font-size: 13px; }
 }
@@ -287,19 +287,23 @@ a { color: var(--green); }
   #legend { left: 12px; top: 66px; max-width: 190px; font-size: 12px; padding: 7px 10px 4px; }
   #camera { right: 12px; top: 12px; }
 }
-@media (max-width: 372px) {
-  #transport { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: 98px; width: calc(100% - 24px); }
+@media (max-width: 384px) {
+  #map { min-height: 290px; }
+  #transport { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: 98px; left: 12px; right: 68px; transform: none; } /* sağdaki düğmelerin yanında kalsın */
   #speeds { border-left: 0; border-top: 1px solid var(--rule); }
   #speeds button { flex: 1; }
   #restart { border-top: 1px solid var(--rule) !important; justify-content: center; }
-  #hint { left: 12px; right: 68px; width: auto; max-width: none; } /* sağdaki düğmelerin yanında kalsın */
-  #trial { bottom: 116px; }
+  #hint { left: 12px; right: 68px; width: auto; max-width: none; }
+  #trial { bottom: 114px; }
+  #legend { display: grid; grid-template-columns: auto auto; grid-column-gap: 12px; max-width: none; right: 68px; top: 63px; padding: 5px 10px 2px; }
+  #legend b, #legend span:only-child { grid-column: 1 / -1; }
   .trying #hint { bottom: 150px; }
   #quarter { width: 158px; }
   #tabs button { font-size: 13px; padding-inline: 5px; }
 }
 
 @media (max-height: 640px) {
+  #nowRow > * { min-height: 48px; }
   #ask > div { padding: 14px 18px 18px; }
   #ask h2 { font-size: 24px; margin-bottom: 10px; }
   #ask dl { grid-gap: 8px 14px; margin-bottom: 10px; }

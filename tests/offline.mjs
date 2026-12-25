@@ -11,6 +11,8 @@ const works = async (page) => {
   await page.waitForFunction(() => window.__sim, null, { timeout: 60000 });
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.evaluate(() => [...document.fonts].some((f) => f.family === 'Overpass' && f.status === 'loaded')), 'yazı tipi yüklenmeli');
+  assert.match(await page.textContent('#state'), /Harita \d\d\.\d\d\.\d{4}, alan listesi/);
+  await page.click('#t-sim');
   await page.click('#random');
   await page.click('#play');
   await page.waitForFunction(() => window.__sim.sim.time > 10, null, { timeout: 60000 });
