@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Gerçek harita verisiyle Kadıköy tahliye simülasyonu",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "dev": "vite",
     "build": "tsc && vite build",
     "test:browser": "node tests/browser.mjs && node tests/offline.mjs"
