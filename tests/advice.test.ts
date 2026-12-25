@@ -77,15 +77,16 @@ describe('yakın ve güvenli alan önerisi', () => {
 describe('harita verisi', () => {
   it('en yakın yol araması uzak yolları elese de aynı sonucu verir', () => {
     const r = rng(3);
-    for (let k = 0; k < 150; k++) {
-      const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), hit = nearestEdge(graph, x, y);
-      let best = Infinity;
-      for (const e of graph.edges) for (let i = 0; i + 1 < e.cum.length; i++) {
+    for (let k = 0; k < 250; k++) { // bir kısmı haritanın dışında
+      const x = (x0 + r() * (x1 - x0)) * 1.3, y = (y0 + r() * (y1 - y0)) * 1.3, hit = nearestEdge(graph, x, y);
+      let best = Infinity, first = -1;
+      graph.edges.forEach((e, n) => { for (let i = 0; i + 1 < e.cum.length; i++) {
         const [ax, ay, bx, by] = [e.pts[2 * i], e.pts[2 * i + 1], e.pts[2 * i + 2], e.pts[2 * i + 3]], L = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
         const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L));
-        best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
-      }
-      expect(hit.dist).toBeCloseTo(best, 6);
+        const d = Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay)));
+        if (d < best) { best = d; first = n; }
+      } });
+      expect([hit.edge, hit.dist]).toEqual([first, best]);
     }
   });
 

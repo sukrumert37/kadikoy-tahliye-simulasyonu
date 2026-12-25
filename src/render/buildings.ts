@@ -49,12 +49,13 @@ class Writer {
 
   v(x: number, y: number, z: number, u = 0, w = 0): void {
     if (this.n === this.cap) this.grow();
-    const i = this.n++;
-    this.pos.set([x, y, z], i * 3);
-    this.nor.set(this.normal, i * 4);
-    this.maket.set(this.a, i * 4);
-    this.uydu.set(this.b, i * 4);
-    this.wall.set([u * 10, w * 10, this.size[0], this.size[1]], i * 4);
+    // Yüz binlerce kez çalışır: geçici dizi kurmadan, tek tek yazılır.
+    const i = this.n++, p = i * 3, q = i * 4, { pos, nor, maket, uydu, wall, normal, a, b, size } = this;
+    pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
+    nor[q] = normal[0]; nor[q + 1] = normal[1]; nor[q + 2] = normal[2];
+    maket[q] = a[0]; maket[q + 1] = a[1]; maket[q + 2] = a[2]; maket[q + 3] = a[3];
+    uydu[q] = b[0]; uydu[q + 1] = b[1]; uydu[q + 2] = b[2]; uydu[q + 3] = b[3];
+    wall[q] = u * 10; wall[q + 1] = w * 10; wall[q + 2] = size[0]; wall[q + 3] = size[1];
   }
 
   build(): THREE.BufferGeometry {

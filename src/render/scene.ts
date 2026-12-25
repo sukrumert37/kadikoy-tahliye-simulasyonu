@@ -59,6 +59,7 @@ export class CityScene implements MapView {
   constructor(map: MapData, graph: Graph, private readonly opts: SceneOptions) {
     const small = Math.min(screen.width, screen.height) < 700 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer.debug.checkShaderErrors = false; // sonucu sormak ekran kartını bekletir, açılışı uzatır
     this.budget = small ? 3e6 : 9e6;
     this.edges = graph.edges;
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); opts.onLost(); });

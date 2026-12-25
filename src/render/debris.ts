@@ -13,10 +13,22 @@ const rockMat = new THREE.MeshLambertMaterial({ color: '#59504c' });
 export class DebrisLayer {
   readonly group = new THREE.Group();
 
+  private piles = new Map<Debris, THREE.Group>();
+
+  /** Yalnızca eklenen ya da kalkan yığınlara dokunur. */
   update(list: Debris[]): void {
-    for (const c of this.group.children) c.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
-    this.group.clear();
-    for (const d of list) this.group.add(this.pile(d));
+    const next = new Map<Debris, THREE.Group>();
+    for (const d of list) {
+      const old = this.piles.get(d);
+      next.set(d, old ?? this.pile(d));
+      if (!old) this.group.add(next.get(d)!);
+    }
+    this.piles.forEach((g, d) => {
+      if (next.has(d)) return;
+      this.group.remove(g);
+      g.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
+    });
+    this.piles = next;
   }
 
   /** İşaretin ekrandaki boyu uzaklaşınca küçülüp kaybolmasın. */

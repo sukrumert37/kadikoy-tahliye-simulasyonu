@@ -69,10 +69,7 @@ function start(saved: Saved): void {
       flat.setRoute(way.pts);
       const end = map.areas[way.area];
       flat.show(way.pts.concat(end.c.map((v) => v / 10)));
-      flat.frame(0);
-      flat.caption(way.pts[0], way.pts[1], 'Ev');
-      flat.caption(end.c[0] / 10, end.c[1] / 10, end.name);
-      return flat.canvas.toDataURL('image/png');
+      return flat.image([[way.pts[0], way.pts[1], 'Ev'], [end.c[0] / 10, end.c[1] / 10, end.name]]);
     },
   });
   const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); else if (tab === 'plan') plan.pick(i); });
@@ -176,7 +173,9 @@ function start(saved: Saved): void {
     sim.arrivedArea.forEach((a) => { if (a >= 0) arrived[a]++; });
     areaRows.forEach(({ num, btn, li }, i) => {
       const off = closed.has(i);
-      num.textContent = count(arrived[i]);
+      const people = count(arrived[i]);
+      if (num.textContent !== people) num.textContent = people;
+      if (li.classList.contains('off') === off && btn.textContent) return;
       btn.textContent = off ? 'Aç' : 'Kapat';
       btn.setAttribute('aria-label', `${map.areas[i].name}: ${off ? 'aç' : 'kapat'}`);
       li.classList.toggle('off', off);

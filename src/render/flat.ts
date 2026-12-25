@@ -24,7 +24,10 @@ const signedArea = (p: number[]) => {
 export class FlatView implements MapView {
   readonly canvas = document.createElement('canvas');
   private readonly ctx = this.canvas.getContext('2d')!;
-  /** Kişiler dışındaki her şey; yalnızca görünüm değişince yeniden çizilir. */
+  /**
+   * Kişiler dışındaki her şey. Ayrı bir katmandır: kişiler yürürken yeniden çizilmez, sürüklerken ve
+   * yakınlaştırırken tarayıcı hazır resmi kaydırır; harita durunca yeniden çizilir.
+   */
   private readonly base = document.createElement('canvas');
   private readonly names: StreetLabel[];
   private readonly shapes: { path: Path2D; fill: string }[];
@@ -143,11 +146,17 @@ export class FlatView implements MapView {
     this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2 + (0.06 * this.H) / this.scale; // üstte açıklama kutusuna yer kalsın
     this.moved(0);
   }
-  dispose(): void { this.canvas.remove(); }
+  dispose(): void { this.canvas.remove(); this.base.remove(); }
 
-  /** Yazdırılacak resme yer adı yazar. */
-  caption(x: number, y: number, text: string): void {
-    const c = this.ctx, [px, py] = this.project(x, y);
+  /** Yazdırılacak resim: zemin ve üstüne yazılan yer adları [x, y, ad]. */
+  image(names: [number, number, string][]): string {
+    this.drawBase();
+    for (const [x, y, text] of names) this.caption(x, y, text);
+    return this.base.toDataURL('image/png');
+  }
+
+  private caption(x: number, y: number, text: string): void {
+    const c = this.base.getContext('2d')!, [px, py] = this.project(x, y);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.font = `800 22px ${FONT}`;
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -170,17 +179,13 @@ export class FlatView implements MapView {
   frame(now: number): boolean {
     if (this.staleAt && now > this.staleAt) this.stale = true;
     if (!this.stale && !this.dirty) return false;
+    if (this.canvas.parentNode && !this.base.parentNode) this.canvas.parentNode.insertBefore(this.base, this.canvas);
     if (this.stale) this.drawBase();
     this.stale = this.dirty = false;
     const c = this.ctx, k = this.scale / this.drawn.scale;
+    this.base.style.transform = `translate(${(this.drawn.x - this.x) * this.scale}px,${(this.y - this.drawn.y) * this.scale}px) scale(${k})`;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#0f4553';
-    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    // Sürükleme ve yakınlaştırma sırasında hazır resim kaydırılır; durunca yeniden çizilir.
-    c.drawImage(this.base,
-      (this.W / 2 + (this.drawn.x - this.x) * this.scale - (this.W / 2) * k) * this.dpr,
-      (this.H / 2 - (this.drawn.y - this.y) * this.scale - (this.H / 2) * k) * this.dpr,
-      this.base.width * k, this.base.height * k);
+    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.sim) this.drawPeople(c, this.sim);
     return true;
   }

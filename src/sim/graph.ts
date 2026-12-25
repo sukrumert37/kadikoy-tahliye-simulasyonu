@@ -54,21 +54,51 @@ export function buildGraph(map: MapData): Graph {
 
 export interface EdgeHit { edge: number; s: number; dist: number; x: number; y: number }
 
-export function nearestEdge(g: Graph, x: number, y: number, usable: (e: Edge) => boolean = () => true): EdgeHit {
-  const best: EdgeHit = { edge: -1, s: 0, dist: Infinity, x, y };
-  g.edges.forEach((e, i) => {
-    // Kutusu bile bulunandan uzaksa noktalarına bakmaya gerek yok
-    if (e.box[0] - x >= best.dist || x - e.box[2] >= best.dist || e.box[1] - y >= best.dist || y - e.box[3] >= best.dist || !usable(e)) return;
-    for (let k = 0; k + 1 < e.cum.length; k++) {
-      const ax = e.pts[2 * k], ay = e.pts[2 * k + 1];
-      const dx = e.pts[2 * k + 2] - ax, dy = e.pts[2 * k + 3] - ay;
-      const L2 = dx * dx + dy * dy;
-      const t = L2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
-      const px = ax + t * dx, py = ay + t * dy;
-      const d = Math.hypot(x - px, y - py);
-      if (d < best.dist) Object.assign(best, { edge: i, s: e.cum[k] + t * Math.sqrt(L2), dist: d, x: px, y: py });
+const CELL = 80; // m
+interface Grid { x0: number; y0: number; nx: number; ny: number; cells: number[][]; seen: Int32Array; turn: number }
+/** Yolların kare kare dizini. Aynı ağın merdivensiz ya da ağırlıklı hâlleri `adj` dizisini, dolayısıyla dizini paylaşır. */
+const grids = new WeakMap<number[][], Grid>();
+function gridOf(g: Graph): Grid {
+  const old = grids.get(g.adj);
+  if (old) return old;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { box } of g.edges) { x0 = Math.min(x0, box[0]); y0 = Math.min(y0, box[1]); x1 = Math.max(x1, box[2]); y1 = Math.max(y1, box[3]); }
+  const nx = Math.floor((x1 - x0) / CELL) + 1 || 0, ny = Math.floor((y1 - y0) / CELL) + 1 || 0;
+  const cells: number[][] = Array.from({ length: nx * ny }, () => []);
+  g.edges.forEach(({ box }, i) => {
+    for (let r = Math.floor((box[1] - y0) / CELL); r <= Math.floor((box[3] - y0) / CELL); r++) {
+      for (let c = Math.floor((box[0] - x0) / CELL); c <= Math.floor((box[2] - x0) / CELL); c++) cells[r * nx + c].push(i);
     }
   });
+  const grid = { x0, y0, nx, ny, cells, seen: new Int32Array(g.edges.length), turn: 0 };
+  grids.set(g.adj, grid);
+  return grid;
+}
+
+/** Noktaya en yakın yol; eşit uzaklıkta numarası küçük olan. Noktanın karesinden dışa doğru halka halka arar. */
+export function nearestEdge(g: Graph, x: number, y: number, usable: (e: Edge) => boolean = () => true): EdgeHit {
+  const best: EdgeHit = { edge: -1, s: 0, dist: Infinity, x, y }, grid = gridOf(g), { nx, ny, cells, seen } = grid, turn = ++grid.turn;
+  const look = (i: number) => {
+    if (seen[i] === turn) return;
+    seen[i] = turn;
+    const e = g.edges[i], { box, pts, cum } = e;
+    if (box[0] - x > best.dist || x - box[2] > best.dist || box[1] - y > best.dist || y - box[3] > best.dist || !usable(e)) return;
+    for (let k = 0; k + 1 < cum.length; k++) {
+      const ax = pts[2 * k], ay = pts[2 * k + 1], dx = pts[2 * k + 2] - ax, dy = pts[2 * k + 3] - ay, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
+      const px = ax + t * dx, py = ay + t * dy, d = Math.hypot(x - px, y - py);
+      if (d > best.dist || (d === best.dist && i >= best.edge)) continue;
+      best.edge = i; best.s = cum[k] + t * Math.sqrt(L2); best.dist = d; best.x = px; best.y = py;
+    }
+  };
+  const cx = Math.floor((x - grid.x0) / CELL), cy = Math.floor((y - grid.y0) / CELL);
+  const last = Math.max(cx, nx - 1 - cx, cy, ny - 1 - cy);
+  for (let k = 0; k <= last && best.dist >= (k - 1) * CELL; k++) { // k-1 halka tarandıysa daha yakını kalmamıştır
+    for (let r = Math.max(0, cy - k); r <= Math.min(ny - 1, cy + k); r++) {
+      const edge = Math.abs(r - cy) === k;
+      for (let c = cx - k; c <= cx + k; c += edge ? 1 : 2 * k || 1) if (c >= 0 && c < nx) cells[r * nx + c].forEach(look);
+    }
+  }
   return best;
 }
 
@@ -89,6 +119,7 @@ export function blockIntervals(g: Graph, debris: Debris[]): Blocks {
   g.edges.forEach((e, i) => {
     const iv: [number, number][] = [];
     for (const c of debris) {
+      if (e.box[0] > c.x + c.r || e.box[2] < c.x - c.r || e.box[1] > c.y + c.r || e.box[3] < c.y - c.r) continue;
       for (let k = 0; k + 1 < e.cum.length; k++) {
         const ax = e.pts[2 * k] - c.x, ay = e.pts[2 * k + 1] - c.y;
         const L = e.cum[k + 1] - e.cum[k];
