@@ -28,8 +28,8 @@ const TABS: Tab[] = ['sim', 'plan', 'guide'];
 /** Haritanın üstüne boyanan bilgi. Renkler tek tonda açıktan koyuya gider: koyu olan daha uzun ya da daha riskli. */
 type Layer = 'time' | 'risk' | 'low';
 const LAYERS: Record<Layer, { button: string; title: string; steps: [string, string][] }> = {
-  time: { button: 'Yürüme süresi', title: 'En yakın açık alana yürüme', steps: [['#8fc3ee', '3 dk’dan az'], ['#4a8fd6', '3-6 dk'], ['#2059a8', '6-10 dk'], ['#0b2a5e', '10 dk’dan çok'], ['#d1003f', 'Ulaşılamıyor']] },
-  risk: { button: 'Dar sokaklar', title: 'Bina yıkılırsa yolun kapanma ihtimali', steps: [['#e9b9cf', 'Düşük'], ['#c25a8f', 'Orta'], ['#6f1546', 'Yüksek']] },
+  time: { button: 'Yürüme süresi', title: 'En yakın açık alana yürüme', steps: [['#5698db', '3 dk’dan az'], ['#2f6fbd', '3-6 dk'], ['#1b478b', '6-10 dk'], ['#081f4a', '10 dk’dan çok'], ['#d1003f', 'Ulaşılamıyor']] },
+  risk: { button: 'Dar sokaklar', title: 'Bina yıkılırsa yolun kapanma ihtimali', steps: [['#cd78a2', 'Düşük'], ['#a53a70', 'Orta'], ['#560b31', 'Yüksek']] },
   low: { button: 'Alçak bölge', title: '', steps: [[LOW_COLOR, 'Denizden 10 m’den az yüksek: deniz kabarırsa su basabilir']] },
 };
 interface Saved { debris?: Debris[]; closed?: number[]; round?: number; tab?: Tab }

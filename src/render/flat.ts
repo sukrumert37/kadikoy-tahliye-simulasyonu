@@ -3,7 +3,7 @@ import type { Simulation } from '../sim/simulation';
 import type { Debris, MapData } from '../sim/types';
 import { onPress } from '../ui/pointer';
 import { streetLabels, type StreetLabel } from './streets';
-import { LOW_COLOR, PHASE_COLORS, ROUTE_COLOR, sharpness, type Look, type MapView } from './view';
+import { LOW_COLOR, PHASE_COLORS, ROUTE_COLOR, headroom, sharpness, type Look, type MapView } from './view';
 
 const FONT = 'Overpass, "Segoe UI", system-ui, sans-serif';
 const VIEW = 2 * Math.tan((38 * Math.PI) / 360); // 3B kameranın görüş açısıyla aynı uzaklık ölçüsü
@@ -145,8 +145,9 @@ export class FlatView implements MapView {
       x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]);
       y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]);
     }
-    this.scale = Math.min(2.5, (0.7 * this.W) / (x1 - x0 + 40), (0.56 * this.H) / (y1 - y0 + 40));
-    this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2 + (0.06 * this.H) / this.scale; // üstte açıklama kutusuna yer kalsın
+    const top = headroom(this.H), bottom = 0.9;
+    this.scale = Math.min(2.5, (0.7 * this.W) / (x1 - x0 + 10), ((bottom - top) * this.H) / (y1 - y0 + 10));
+    this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2 + ((top + bottom - 1) / 2) * (this.H / this.scale);
     this.moved(0);
   }
   dispose(): void { this.canvas.remove(); this.base.remove(); }

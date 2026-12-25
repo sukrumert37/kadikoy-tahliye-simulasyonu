@@ -40,5 +40,8 @@ export const PHASE_COLORS = ['#4d5a63', '#f05a00', '#6d2fd8', '#00703c'];
 export const ROUTE_COLOR = '#f05a00';
 export const LOW_COLOR = '#1b62b5';
 
+/** Yol kadraja alınırken üstte açıklama kutusuna ve ev etiketine kalan pay (0..1). */
+export const headroom = (h: number) => Math.min(0.42, Math.max(0.24, 158 / h));
+
 /** Ekran noktası başına piksel: ekranın kendi keskinliği, toplam `budget` pikseli aşmayacak kadar. */
 export const sharpness = (w: number, h: number, budget: number) => Math.max(1, Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(budget / (w * h || 1))));

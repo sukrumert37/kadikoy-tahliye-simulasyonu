@@ -10,7 +10,7 @@ import { dashes, edgeRibbons, flatPolygons, flatRegions, photoUV, ribbons, roadR
 import { People } from './people';
 import { RouteLine } from './route';
 import { streetLabels, type StreetLabel } from './streets';
-import { LOW_COLOR, sharpness, type Look, type MapView } from './view';
+import { headroom, LOW_COLOR, sharpness, type Look, type MapView } from './view';
 
 // Saydam malzemeler üç boyutlu nesnelerden sonra çizilir ve binaların üstüne taşardı. Zemin katmanları bu yüzden
 // "saydam" işaretlenmez; karışım elle açılır, sıraları `renderOrder` ile binalardan öncedir.
@@ -287,22 +287,32 @@ export class CityScene implements MapView {
   }
 
   show(pts: number[]): void {
-    const box = new THREE.Box3();
-    for (let k = 0; k < pts.length; k += 2) box.expandByPoint(new THREE.Vector3(pts[k], 0, -pts[k + 1]));
-    const { target } = this.controls, away = this.camera.position.clone().sub(target).normalize();
+    const box = new THREE.Box3(), at: [number, number][] = [];
+    for (let k = 0; k < pts.length; k += 2) { at.push([pts[k], pts[k + 1]]); box.expandByPoint(new THREE.Vector3(pts[k], 0, -pts[k + 1])); }
+    const away = this.camera.position.clone().sub(this.controls.target).normalize(), top = headroom(this.h), bottom = 0.88;
     away.y = Math.max(away.y, 0.8);
     away.normalize();
-    box.getCenter(target);
+    box.getCenter(this.controls.target);
     for (let d = 420; d < 9000; d += 40) {
-      this.camera.position.copy(away).multiplyScalar(d).add(target);
+      const [x0, x1, y0, y1] = this.centre(at, away, d, (top + bottom) / 2);
+      if (x0 > 0.12 && x1 < 0.88 && y0 > top - 0.01 && y1 < bottom + 0.01) break;
+    }
+  }
+
+  /** Kamerayı `d` uzaklığa koyar ve noktaları ekranda yatayda ortaya, dikeyde `middle` hizasına getirir; ekrandaki sınırlarını verir. */
+  private centre(pts: [number, number][], from: THREE.Vector3, d: number, middle: number): [number, number, number, number] {
+    const { target } = this.controls;
+    let out: [number, number, number, number] = [0, 1, 0, 1];
+    for (let k = 0; ; k++) {
+      this.camera.position.copy(from).multiplyScalar(d).add(target);
       this.controls.update();
       this.camera.updateMatrixWorld();
-      let fits = true;
-      for (let k = 0; k < pts.length; k += 2) {
-        const [x, y] = this.project(pts[k], pts[k + 1], 0);
-        if (x < 0.14 || x > 0.86 || y < 0.26 || y > 0.86) fits = false; // üstte açıklama kutusuna yer kalsın
-      }
-      if (fits) break;
+      const p = pts.map(([x, y]) => this.project(x, y, 0)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+      out = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      if (k === 3) return out;
+      // Şu an ekranın bu noktasında duran yer, yeni hedef olur
+      this.ray.setFromCamera(new THREE.Vector2(out[0] + out[1] - 1, 1 - (out[2] + out[3] + 1 - 2 * middle)), this.camera);
+      this.ray.ray.intersectPlane(this.plane, target);
     }
   }
 
@@ -329,18 +339,8 @@ export class CityScene implements MapView {
     const from = (wide ? new THREE.Vector3(-0.2, 0.86, 0.6) : new THREE.Vector3(0, 0.95, 0.42)).normalize();
     target.set(0, 0, 0);
     for (let d = 1400; d < 9000; d += 60) {
-      let bx = [0, 1], by = [0, 1];
-      for (let k = 0; k < 3; k++) { // görüntünün ortasına düşen yer noktası yeni hedef olur
-        this.camera.position.copy(from).multiplyScalar(d).add(target);
-        this.controls.update();
-        this.camera.updateMatrixWorld();
-        const p = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => this.project(x, y, 0));
-        bx = [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0]))];
-        by = [Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))];
-        this.ray.setFromCamera(new THREE.Vector2(bx[0] + bx[1] - 1, 1 - by[0] - by[1]), this.camera);
-        this.ray.ray.intersectPlane(this.plane, target);
-      }
-      if (bx[1] - bx[0] < 0.98 && by[1] - by[0] < (wide ? 0.95 : 0.84)) break;
+      const [x0, x1, y0, y1] = this.centre([[-w, -h], [w, -h], [w, h], [-w, h]], from, d, 0.5);
+      if (x1 - x0 < 0.98 && y1 - y0 < (wide ? 0.95 : 0.84)) break;
     }
   }
 
