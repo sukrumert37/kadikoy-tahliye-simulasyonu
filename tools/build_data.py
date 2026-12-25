@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""OSM verisini simülasyonun kullandığı tek JSON dosyasına çevirir.
+"""OSM verisini, bir bölge için simülasyonun kullandığı JSON dosyasına çevirir. Bölgeler: tools/regions.py
 
-  python3 tools/fetch_osm.py 40.9735 29.018 40.9985 29.0505 veri 4
-  python3 tools/build_satellite.py veri/uydu.png
+  python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.1150 veri 5
+  python3 tools/build_satellite.py merkez veri/merkez.png
   curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
-  python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json veri/uydu.png veri/dem.tif src/data/uydu.jpg
+  python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
 
 Koordinatlar: merkeze göre desimetre tam sayı, x doğu, y kuzey.
 """
@@ -14,14 +14,12 @@ from PIL import Image, ImageFilter
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, polygonize, unary_union
 from shapely.validation import make_valid
 from ground import Ground
+from official_areas import evacuation_roads
+from regions import REGIONS, Region
 from sharpen import sharpen
-
-S, W, N, E = 40.9735, 29.018, 40.9985, 29.0505
-LAT0, LON0 = (S + N) / 2, (W + E) / 2  # (0,0) noktası haritanın tam ortası olmalı
-KX, KY = 111320 * math.cos(math.radians(LAT0)), 111050
 
 CLASSES = {  # yol türü -> (sınıf, genişlik m)
     "primary": (0, 14), "secondary": (1, 11), "tertiary": (2, 9),
@@ -41,13 +39,23 @@ LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtl
     ("Boğa Heykeli", 40.99049, 29.02921), ("Kadıköy İskelesi", 40.99312, 29.02264), ("Haldun Taner Sahnesi", 40.99188, 29.02303),
     ("Süreyya Operası", 40.98790, 29.02874), ("Şükrü Saracoğlu Stadyumu", 40.98816, 29.03575), ("Moda İskelesi", 40.97893, 29.02519),
     ("Söğütlüçeşme Garı", 40.99065, 29.03791), ("Kadıköy Belediyesi", 40.99311, 29.03672), ("Haydarpaşa Garı", 40.99610, 29.01852),
-    ("Müze Gazhane", 40.99649, 29.04304)]
-SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, 2), ("Florence Nightingale Hastanesi", 40.98166, 29.04153, 2),
-            ("Çağıner Hastanesi", 40.99615, 29.04508, 2), ("Kadıköy İtfaiyesi", 40.99143, 29.03364, 3)]
+    ("Müze Gazhane", 40.99649, 29.04304), ("Tepe Nautilus", 40.99962, 29.03151), ("Acıbadem Metro", 41.00233, 29.04440),
+    ("Ünalan Metro", 40.99809, 29.06003), ("Göztepe Metro", 40.99409, 29.07061), ("Yenisahra Metro", 40.98459, 29.09043),
+    ("Kozyatağı Metro", 40.97539, 29.09968), ("Bostancı Metro", 40.96469, 29.10538), ("Sahrayıcedit Metro", 40.98006, 29.07699),
+    ("Feneryolu İstasyonu", 40.97880, 29.04883), ("Göztepe İstasyonu", 40.97921, 29.06263), ("Erenköy İstasyonu", 40.97167, 29.07638),
+    ("Suadiye İstasyonu", 40.96048, 29.08441), ("Bostancı İstasyonu", 40.95393, 29.09490), ("Bostancı İskelesi", 40.95180, 29.09422),
+    ("Oyuncak Müzesi", 40.97595, 29.07071), ("Kozzy", 40.96933, 29.09181), ("Optimum", 40.98873, 29.08576)]
+HOSPITAL, FIRE = 2, 3
+SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, HOSPITAL), ("Florence Nightingale Hastanesi", 40.98166, 29.04153, HOSPITAL),
+            ("Çağıner Hastanesi", 40.99615, 29.04508, HOSPITAL), ("Göztepe Şehir Hastanesi", 40.98634, 29.05685, HOSPITAL),
+            ("Acıbadem Kadıköy Hastanesi", 41.00714, 29.04308, HOSPITAL), ("Medipol Hastanesi", 41.00484, 29.03414, HOSPITAL),
+            ("Sultan Abdülhamid Han Hastanesi", 41.00119, 29.02100, HOSPITAL), ("Medical Park Göztepe", 40.98996, 29.07739, HOSPITAL),
+            ("Acıbadem Kozyatağı Hastanesi", 40.97668, 29.09307, HOSPITAL), ("Central Hospital", 40.96591, 29.10021, HOSPITAL),
+            ("Yeditepe Üniversitesi Hastanesi", 40.96889, 29.10353, HOSPITAL),
+            ("Kadıköy İtfaiyesi", 40.99143, 29.03364, FIRE), ("Erenköy İtfaiyesi", 40.97646, 29.06848, FIRE)]
 FLAT, TILED, DOME = 0, 1, 2  # çatı türü
 WINDOWS, BLIND, HIDDEN, SHOP = "0123"  # duvar türü
 
-def xy(p): return ((p[1] - LON0) * KX, (p[0] - LAT0) * KY)
 def dm(pts): return [round(v * 10) for p in pts for v in p[:2]]
 
 class Satellite:
@@ -69,10 +77,12 @@ class Satellite:
         cs = [self.at(*p) for p in pts or [core.representative_point().coords[0]]]
         return [sum(v) / len(cs) for v in zip(*cs)]
 
-def main(src, out, photo, dem, sharp):
+def main(region, src, photo, dem, roads_map, out, sharp):
+    R = Region(region)
+    xy = lambda p: R.xy(*p)
     nodes, ways, rels, ntags, latest = pickle.load(open(src, "rb"))
     P = {i: xy(p) for i, p in nodes.items()}
-    x0, y0 = xy((S, W)); x1, y1 = xy((N, E))
+    x0, y0 = xy((R.S, R.W)); x1, y1 = xy((R.N, R.E))
     frame = box(x0, y0, x1, y1)
     inside = lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1
     raw_photo = Image.open(photo).convert("RGB")
@@ -225,26 +235,53 @@ def main(src, out, photo, dem, sharp):
         elif t.get("highway") == "pedestrian" and t.get("area") == "yes": plazas += clipped(g, 0.4)
 
     # --- zemin, alçak bölge ve resmî toplanma alanları ---
-    ground = Ground(dem, list(zip(shapes, heights)), land, frame, lambda x, y: (LAT0 + y / KY, LON0 + x / KX))
+    ground = Ground(dem, list(zip(shapes, heights)), land, frame, R.earth)
     low = ground.low(LOW, box(x0 - 900, y0 - 900, x1 + 900, y1 + 900).difference(land)).intersection(land)
     low = low.buffer(8).buffer(-8).intersection(land)
     official = json.loads((pathlib.Path(__file__).parent / "resmi_alanlar.json").read_text())
     works = [g for nd, t in ways.values() if t.get("landuse") == "construction" and (g := poly(nd))]
     npos = {k: Point(P[i]) for i, k in ids.items()}
-    aout = []
+    aout, away, placed = [], [], []
     for a in official["alanlar"]:
-        g = unary_union([poly(ways[i][0]) for i in a["cizgi"]]).buffer(1).buffer(-1).intersection(frame)
-        if hasattr(g, "geoms"): g = max(g.geoms, key=lambda q: q.area)
-        near = g.buffer(12)
-        src_nodes = [k for k, p in npos.items() if near.contains(p)] or [min(npos, key=lambda k: npos[k].distance(g))]
-        c = g.representative_point()
-        built = unary_union([shapes[j] for j in tree.query(g)]).intersection(g).area
+        g = unary_union([Polygon([xy(p) for p in rings[0]], [[xy(p) for p in r] for r in rings[1:]]).buffer(0) for rings in a["sinir"]])
+        if any(g.equals(q) for q in placed): continue  # listede iki mahallede birden yazılan yer
+        placed.append(g)
+        part = g.intersection(frame)
+        if part.area < .6 * g.area and part.area < 5000:
+            if g.distance(frame) < 1500: away.append([a["ad"], *dm([g.centroid.coords[0]])])
+            continue
+        near = part.buffer(12)
+        src_nodes = [k for k, p in npos.items() if near.contains(p)] or [min(npos, key=lambda k: npos[k].distance(part))]
+        c = max(getattr(part, "geoms", [part]), key=lambda q: q.area).representative_point()
+        built = unary_union([shapes[j] for j in tree.query(part)]).intersection(part).area
         aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),
-                     "coastal": g.distance(main_coast) < 50, "elev": ground.under(g), "low": low.intersection(g).area > .3 * g.area,
-                     **({"approx": True} if a.get("yaklasik") else {}),
-                     "c": dm([(c.x, c.y)]), "src": src_nodes, "poly": max(clipped(g, 0.5), key=len)})
+                     "coastal": g.distance(main_coast) < 50, "elev": ground.under(part), "low": low.intersection(part).area > .3 * part.area,
+                     **({"note": a["uyari"]} if "uyari" in a else {}),
+                     "c": dm([(c.x, c.y)]), "src": src_nodes, "polys": sorted(clipped(part, 0.5), key=lambda q: -Polygon([(q[k], q[k + 1]) for k in range(0, len(q), 2)]).area)})
         busy = sum(q.intersection(g).area for q in works)
         if busy > .1 * g.area: print("DİKKAT, şantiye:", a["ad"], round(busy / g.area, 2))
+
+    # --- ilçe sınırı: resmî liste yalnızca bu çizginin içini kapsar ---
+    border = next(m for m, t in rels.values() if t.get("boundary") == "administrative" and t.get("admin_level") == "6" and t.get("name") == "Kadıköy")
+    lines = [LineString([P[i] for i in ways[r][0] if i in P]) for kind, r, _ in border if kind == "way" and r in ways and sum(i in P for i in ways[r][0]) > 1]
+    district = max(polygonize(unary_union(lines)), key=lambda q: q.area)
+
+    # --- belediyenin haritasındaki tahliye yolları ---
+    blue = evacuation_roads(roads_map, R)
+    evac = {i for i, (e, line) in enumerate(zip(edges, road_lines)) if e[2] <= 4 and blue(line)}
+    for _ in range(6):  # yanlardan değen kısa kalıntılar atılır
+        ends = collections.Counter(n for i in evac for n in edges[i][:2])
+        stubs = {i for i in evac if road_lines[i].length < 30 and min(ends[n] for n in edges[i][:2]) < 2}
+        if not stubs: break
+        evac -= stubs
+    group = {}
+    def root(n):
+        while group.setdefault(n, n) != n: n = group[n]
+        return n
+    for i in evac: group[root(edges[i][0])] = root(edges[i][1])
+    size = collections.Counter()
+    for i in evac: size[root(edges[i][0])] += road_lines[i].length
+    evac = sorted(i for i in evac if size[root(edges[i][0])] > 150)
 
     # --- yolların enkaz riski: iki yandaki binaların enkazı yolun ortasını ne kadar aşar (0-100) ---
     for e, line in zip(edges, road_lines):
@@ -303,20 +340,21 @@ def main(src, out, photo, dem, sharp):
             a, b = P[nd[max(0, k - 1)]], P[nd[min(len(nd) - 1, k + 1)]]
             crossings.append([*dm([P[i]]), round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), round(cls[1] * 10)])
 
-    places += [[name, *dm([xy((la, lo))]), 1] for name, la, lo in LANDMARKS]
-    places += [[name, *dm([xy((la, lo))]), kind] for name, la, lo, kind in SERVICES]
+    for name, la, lo, *kind in LANDMARKS + SERVICES:
+        if inside(xy((la, lo))): places.append([name, *dm([xy((la, lo))]), *(kind or [1])])
     npts = [0] * (2 * len(ids))
     for i, k in ids.items(): npts[2 * k], npts[2 * k + 1] = (round(v * 10) for v in P[i])
-    data = {"meta": {"place": "Kadıköy, İstanbul", "date": latest[:10], "official": official["tarih"], "bounds": dm([(x0, y0), (x1, y1)]), "origin": [LAT0, LON0], "perDegree": [round(KX, 1), round(KY, 1)],
+    data = {"meta": {"region": region, "place": R.name, "date": latest[:10], "official": official["tarih"], "bounds": dm([(x0, y0), (x1, y1)]), "origin": [R.lat, R.lon], "perDegree": [round(R.kx, 1), round(R.ky, 1)],
                      "buildings": len(blds), "buildingsWithLevels": tagged},
             "names": names, "nodes": npts, "edges": edges, "buildings": blds,
             "land": clipped(land, 0.6), "greens": greens, "water": water,
             "plazas": plazas, "low": with_holes(low, 3), "ground": ground.grid(frame, 40),
-            "areas": aout, "outside": [[a["ad"], *dm([xy(a["yer"])])] for a in official["harita_disi"]], "places": places,
+            "areas": aout, "outside": away, "district": clipped(district, 2), "evac": evac, "places": places,
             "trees": dm(trees), "rails": rails, "crossings": crossings}
     json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
     print(f"düğüm {len(ids)}, yol parçası {len(edges)}, ağ {kept/1000:.1f} km, bağlantısız atılan {lost/1000:.1f} km")
     print(f"bina {len(blds)}, kat etiketli {tagged}, konut sayılan {sum(b[2] for b in blds)}")
+    print(f"alan {len(aout)}, dışarıda yakın {len(away)}, tahliye yolu {sum(road_lines[i].length for i in evac) / 1000:.1f} km ({len(evac)} parça)")
     print("kıyı parçaları", [round(g.length) for g in parts], "kara km2", round(land.area / 1e6, 2))
     for a in aout: print(f"  {a['no']} {a['name']} | {a['kind']} | {a['m2']} m2 | kıyı {a['coastal']} | rakım {a['elev']} m | alçak {a['low']} | giriş {len(a['src'])}")
     print(f"bina payı {ground.share:.2f} (ilişki {ground.fit:.2f}), alçak bölge {low.area / 1e6:.2f} km2")
@@ -324,4 +362,4 @@ def main(src, out, photo, dem, sharp):
     print(f"kiremit {sum(b[5] == 1 for b in blds)}, dükkânlı {len(with_shop)}, ağaç {len(trees)}, ray {len(rails)}, yaya geçidi {len(crossings)}")
     print("kat dağılımı", sorted(collections.Counter(round(b[1] / 10) for b in blds).items()), "duvar", collections.Counter("".join(b[7] for b in blds)))
 
-if __name__ == "__main__": main(*sys.argv[1:6])
+if __name__ == "__main__": main(*sys.argv[1:8])

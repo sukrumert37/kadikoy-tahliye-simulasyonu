@@ -199,7 +199,7 @@ export class PlanPanel {
       if (nearest.area === best.area) out.push([true, 'Evine en yakın resmî toplanma alanı.']);
       else if (this.picked >= 0) out.push([false, `En yakın alan değil: ${other.name} ${meters(gap)} daha yakın.`]);
       else {
-        const why = unsafe(other) ? 'alçakta, deniz kabarırsa su basabilir' : other.approx ? 'haritadaki yeri kesin değil'
+        const why = unsafe(other) ? 'alçakta, deniz kabarırsa su basabilir' : other.note ? 'durumu belirsiz'
           : other.m2 < 1000 ? 'çok küçük' : 'yolu daha dar sokaklardan geçiyor';
         out.push([true, gap < 10 ? `${other.name} da aynı uzaklıkta, ama ${why}.` : `${other.name} ${meters(gap)} daha yakın, ama ${why}.`]);
       }
@@ -215,7 +215,7 @@ export class PlanPanel {
     const people = Math.floor(area.m2 / PER_PERSON / 100) * 100;
     out.push([people >= 1000, people >= 1000 ? `Yaklaşık ${count(people)} kişi sığar.` : `Küçük: yaklaşık ${count(people)} kişi sığar. Doluysa yedek alana yürü.`]);
     if (area.kind === 'okul') out.push([false, 'Toplanma yeri okulun bahçesi. Kapısı kapalıysa yedek alana yürü.']);
-    if (area.approx) out.push([false, 'Resmî listede adresi yazmıyor, haritadaki yeri tahminî. Bugünden gidip bak.']);
+    if (area.note) out.push([false, area.note]);
     const outside = this.map.outside.map(([name, ax, ay]) => ({ name, d: Math.hypot(ax / 10 - x, ay / 10 - y) })).sort((a, b) => a.d - b.d)[0];
     if (outside && outside.d * 1.3 < best.meters * 0.85) out.push([false, `Haritanın dışında daha yakın bir resmî alan olabilir: ${outside.name}, kuş uçuşu ${meters(outside.d)}.`]);
     return out;
@@ -290,8 +290,8 @@ export class PlanPanel {
     w.plan = plan;
     if (plan) {
       w.target = plan.area;
-      const { poly } = this.map.areas[plan.area];
-      w.arrived = plan.meters < ARRIVED || insidePolygon(poly, w.at[0] * 10, w.at[1] * 10);
+      const { polys } = this.map.areas[plan.area];
+      w.arrived = plan.meters < ARRIVED || polys.some((p) => insidePolygon(p, w.at![0] * 10, w.at![1] * 10));
       if (w.arrived) { navigator.geolocation.clearWatch(w.watch); this.say(''); } // pil boşa gitmesin
     }
     if (focus) w.framed = w.at;

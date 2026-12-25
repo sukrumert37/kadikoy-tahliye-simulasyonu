@@ -41,8 +41,10 @@ ya da mesaj göndermez.
 ## Toplanma alanı nasıl öneriliyor
 
 Alanlar, Kadıköy Kaymakamlığının
-[18.10.2021 tarihli listesindendir](https://www.kadikoy.gov.tr/afad-toplanma-alanlari). Haritadaki yeri
-belirlenebilen 23 alan kullanılır; üçünün yeri tahminîdir ve arayüzde öyle yazar.
+[18.10.2021 tarihli listesindendir](https://www.kadikoy.gov.tr/afad-toplanma-alanlari). Listede çoğunun adresi yok;
+yerleri ve sınırları Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.tr) tek tek
+eşleştirildi (`tools/alan_listesi.txt`). 153 alanın 151'inin yeri kesinleşti. Bugünkü durumu değişmiş olanlarda
+(şantiye, yapılaşma, kapalı otopark) arayüz uyarı gösterir.
 
 En yakın alan her zaman en uygun alan değildir. Öneri şunlara bakar:
 
@@ -52,7 +54,7 @@ En yakın alan her zaman en uygun alan değildir. Öneri şunlara bakar:
 | Yolun darlığı | İki yandaki bina yıkılınca kapanabilecek sokak daha uzun sayılır |
 | Alçaktan geçen yol | Yarı kat daha uzun sayılır |
 | Alanın büyüklüğü | 1.000 m²'den küçükse 150 m uzakmış gibi sayılır |
-| Yerin kesinliği | Yeri tahminîyse 200 m uzakmış gibi sayılır |
+| Alanın bugünkü durumu | Şantiye ya da yapılaşma varsa 300 m uzakmış gibi sayılır |
 | Yürüyen kişi | Yetişkin 1,3 m/sn, yaşlı ya da çocuklu 0,8 m/sn, tekerlekli sandalye 0,7 m/sn ve merdivensiz yol |
 
 Arayüz önerinin nedenlerini de yazar: daha yakın bir alan elendiyse hangisi olduğunu ve niye elendiğini söyler.
@@ -86,6 +88,7 @@ bırakınca yeni sonuç yaklaşık 30 milisaniyede hesaplanıyor.
 |---|---|---|
 | 4.687 yol parçası (194 km), 8.717 bina, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 24.12.2026 | Harita ve yürüme ağı |
 | Toplanma alanları | [Kadıköy Kaymakamlığı](https://www.kadikoy.gov.tr/afad-toplanma-alanlari), 18.10.2021 | `tools/resmi_alanlar.json` |
+| Alanların yeri ve sınırı, parklar | [Kadıköy Belediyesi Açık Veri](https://acikveri.kadikoy.bel.tr), CC BY 3.0 ve 4.0 | `tools/official_areas.py` |
 | Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026, 37 karenin ortancası | Uydu görünümü, çatı renkleri |
 | Zemin yüksekliği | Copernicus DEM GLO-30 | Alçak bölge |
 | Yönergeler | [AFAD: deprem anında](https://www.afad.gov.tr/deprem-aninda-neler-yapmalisiniz), [öncesi ve sonrası](https://www.afad.gov.tr/deprem-oncesi-ani-ve-sonrasi-onlemini-al-guvende-kal) | "Ne yapmalı" sekmesi |
@@ -94,10 +97,11 @@ Yenilemek için:
 
 ```bash
 pip install numpy pillow rasterio requests scipy shapely
-python3 tools/fetch_osm.py 40.9735 29.018 40.9985 29.0505 veri 4
-python3 tools/build_satellite.py veri/uydu.png
+python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.1150 veri 5
+python3 tools/official_areas.py veri/dagilim.jpg veri/parklar.json veri/osm.pkl
+python3 tools/build_satellite.py merkez veri/merkez.png
 curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
-python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json veri/uydu.png veri/dem.tif src/data/uydu.jpg
+python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
 ```
 
 ## Varsayımlar ve sınırlar
@@ -106,7 +110,7 @@ python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json veri/uydu.png ver
 - 1.000 kişi temsilîdir. Yürüme hızı ortalama 1,34 m/sn (sapma 0,26), merdivende yarısı; binadan çıkış
   gecikmesi 0-120 sn.
 - Kalabalıkta yavaşlama, yokuş ve alan kapasitesi simülasyonda hesaba katılmaz.
-- Kat bilgisi 1.023 binada var; diğerleri komşu binalara bakılarak tahmin edilir.
+- Kat bilgisi yaklaşık sekiz binadan birinde var; diğerleri komşu binalara bakılarak tahmin edilir.
 - Alçak bölge "denizden 10 m'den az yüksek" demektir, tsunami taşkın haritası değildir. Yükseklikler birkaç metre
   yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
 - Uydu resminde bir piksel 10 metredir; kenarlar harita çizgileriyle keskinleştirilir.
@@ -115,9 +119,10 @@ python3 tools/build_data.py veri/osm.pkl src/data/kadikoy.json veri/uydu.png ver
 
 ## Lisanslar
 
-Harita verisi © OpenStreetMap katkıcıları; ondan türetilen `src/data/kadikoy.json` da
+Harita verisi © OpenStreetMap katkıcıları; ondan türetilen `src/data/merkez.json` da
 [ODbL](https://opendatacommons.org/licenses/odbl/) altındadır. Uydu resmi ve yükseklik Copernicus verisinden
-üretilmiştir (içerir: değiştirilmiş Copernicus Sentinel verisi, 2026). Yazı tipi: Overpass, SIL Open Font License.
+üretilmiştir (içerir: değiştirilmiş Copernicus Sentinel verisi, 2026). Toplanma alanı ve park sınırları Kadıköy
+Belediyesi Açık Veri Portalı'ndan (CC BY 3.0 ve CC BY 4.0) uyarlanmıştır. Yazı tipi: Overpass, SIL Open Font License.
 
 İncelenen benzer projeler: [Kadıköy deprem yardım rotası](https://github.com/kantoglubora-design/Kadik-y_deprem_yardim_rotasi),
 [kadikoy-afet-gis](https://github.com/SezerKumtas/kadikoy-afet-gis).

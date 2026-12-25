@@ -107,7 +107,7 @@ export class FlatView implements MapView {
       tones.forEach((list, tone) => out.push({ path: poly(list), fill: `rgb(${tone >> 16},${(tone >> 8) & 255},${tone & 255})` }));
       return out;
     };
-    this.areas = map.areas.map((a) => poly([a.poly]));
+    this.areas = map.areas.map((a) => poly(a.polys));
     this.low = poly(map.low.reduce<number[][]>((a, r) => a.concat(r), []));
     this.edges = graph.edges;
     this.gestures();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import raw from '../src/data/kadikoy.json';
+import raw from '../src/data/merkez.json';
 import { blockIntervals, buildGraph, STEPS } from '../src/sim/graph';
 import { planRoute, WALKERS } from '../src/sim/plan';
 import { rng } from '../src/sim/random';

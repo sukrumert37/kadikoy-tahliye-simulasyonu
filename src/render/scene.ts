@@ -98,7 +98,7 @@ export class CityScene implements MapView {
     };
     const roads = (f: (c: number) => boolean) => graph.edges.filter((e) => f(e.cls));
     layer(flatPolygons(map.greens.filter((g) => g[0] === 0).map((g) => g[1])), '#b4cfa6');
-    for (const a of map.areas) this.areaMats.push(layer(flatPolygons([a.poly]), AREA_OPEN, true));
+    for (const a of map.areas) this.areaMats.push(layer(flatPolygons(a.polys), AREA_OPEN, true));
     layer(flatPolygons(map.greens.filter((g) => g[0] === 1).map((g) => g[1])), '#86b488');
     layer(flatPolygons(map.water), '#2b8a9c');
     const low = layer(flatRegions(map.low), LOW_COLOR, true, this.low), shore = map.low.reduce<number[][]>((a, r) => a.concat(r), []).map((q) => q.concat(q.slice(0, 2)));

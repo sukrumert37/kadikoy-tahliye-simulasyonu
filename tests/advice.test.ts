@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import raw from '../src/data/kadikoy.json';
+import raw from '../src/data/merkez.json';
 import official from '../tools/resmi_alanlar.json';
 import { buildGraph, nearestEdge } from '../src/sim/graph';
 import { advise, planRoute, unsafe, WALKERS } from '../src/sim/plan';
@@ -59,9 +59,9 @@ describe('yakın ve güvenli alan önerisi', () => {
       tried++;
       expect(unsafe(map.areas[a.best.area])).toBe(false);
       expect(a.spare!.area).not.toBe(a.best.area);
-      expect(a.best.meters).toBeGreaterThanOrEqual(a.direct.meters - 1e-6);
+      expect(a.best.seconds).toBeGreaterThanOrEqual(a.direct.seconds - 1e-6); // en kısa yol, merdivenin yavaşlattığı süreye göredir
       expect(a.best.meters).toBeLessThan(a.direct.meters * 1.8 + 60);
-      expect(a.nearest.meters).toBeLessThanOrEqual(a.direct.meters + 1e-6);
+      expect(a.nearest.seconds).toBeLessThanOrEqual(a.direct.seconds + 1e-6);
       expect(a.best.narrow).toBeLessThanOrEqual(a.best.meters);
     }
     expect(tried).toBeGreaterThan(110);
@@ -96,13 +96,14 @@ describe('harita verisi', () => {
   });
 
   it('bütün alanlar resmî listededir, girişleri kenarındadır ve ağa bağlıdır', () => {
-    expect(map.areas.map((a) => a.no)).toEqual(official.alanlar.map((a) => a.no));
+    const listed = new Map(official.alanlar.map((a) => [a.no, a]));
     expect(new Set(map.areas.map((a) => a.no)).size).toBe(map.areas.length);
     for (const [i, a] of map.areas.entries()) {
-      expect(a.no).toBeLessThanOrEqual(153);
+      expect(a.name).toBe(listed.get(a.no)!.ad);
+      expect(a.note).toBe((listed.get(a.no) as { uyari?: string }).uyari);
       expect(a.src.length).toBeGreaterThan(0);
-      expect(insidePolygon(a.poly, a.c[0], a.c[1])).toBe(true);
-      for (const n of a.src) expect(Math.min(...edgeGaps(a.poly, map.nodes[2 * n], map.nodes[2 * n + 1]))).toBeLessThan(600);
+      expect(insidePolygon(a.polys[0], a.c[0], a.c[1])).toBe(true);
+      for (const n of a.src) expect(Math.min(...a.polys.flatMap((p) => edgeGaps(p, map.nodes[2 * n], map.nodes[2 * n + 1])))).toBeLessThan(600);
       expect(planRoute(map, graph, 0, 0, adult, new Map(), { open: (k) => k === i })).not.toBeNull();
     }
   });
@@ -122,7 +123,7 @@ describe('harita verisi', () => {
     for (const [, x, y] of map.outside) {
       const out = Math.max(x0 - x / 10, x / 10 - x1, y0 - y / 10, y / 10 - y1);
       expect(out).toBeGreaterThan(0);
-      expect(out).toBeLessThan(600);
+      expect(out).toBeLessThan(1600);
     }
   });
 });

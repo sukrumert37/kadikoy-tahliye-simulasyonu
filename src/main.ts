@@ -1,6 +1,6 @@
 import './style.css';
-import raw from './data/kadikoy.json';
-import photo from './data/uydu.jpg';
+import raw from './data/merkez.json';
+import photo from './data/merkez.jpg';
 import { FlatView } from './render/flat';
 import { LOW_COLOR, type Look, type MapView } from './render/view';
 import { nearestEdge } from './sim/graph';
@@ -159,7 +159,7 @@ function start(saved: Saved): void {
     const li = document.createElement('li');
     const name = document.createElement('span'), num = document.createElement('b'), btn = document.createElement('button');
     name.textContent = a.name;
-    const note = [plan.risky(i) ? `Alçakta, denizden yaklaşık ${Math.round(a.elev)}\u00a0m yüksek` : '', a.approx ? 'Yeri tahminî' : ''].filter(Boolean).join('. ');
+    const note = [plan.risky(i) ? `Alçakta, denizden yaklaşık ${Math.round(a.elev)}\u00a0m yüksek` : '', a.note ? a.note.replace(/\.$/, '') : ''].filter(Boolean).join('. ');
     if (note) name.append(Object.assign(document.createElement('small'), { textContent: note }));
     btn.onclick = () => toggleArea(i);
     li.append(name, num, btn);
@@ -391,7 +391,8 @@ function start(saved: Saved): void {
   const source = $('source');
   source.textContent = 'Bu bir gösterim, resmî tahliye planı değil. Toplanma alanları ';
   source.append(link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', `Kadıköy Kaymakamlığının ${m.official} tarihli listesinden`),
-    ` alındı. Listedeki bazı alanların yeri haritada kesinleştirilemediği için yalnızca ${map.areas.length} tanesi gösteriliyor. Liste değişmiş olabilir: `,
+    ' alındı, yerleri ',
+    link('https://acikveri.kadikoy.bel.tr', 'Kadıköy Belediyesinin açık veri haritasıyla'), ' kesinleştirildi. Liste değişmiş olabilir: ',
     link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
   $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
   guide();

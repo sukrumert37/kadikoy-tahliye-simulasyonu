@@ -144,7 +144,7 @@ export class Simulation {
 
   private pickSpot(i: number): void {
     const a = this.map.areas[this.arrivedArea[i]];
-    const [x, y] = pointInside(a.poly, rng(i + 1), a.c);
+    const [x, y] = pointInside(a.polys[0], rng(i + 1), a.c);
     this.spotX[i] = x / 10; this.spotY[i] = y / 10;
   }
 

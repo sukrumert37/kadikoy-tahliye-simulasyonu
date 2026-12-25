@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrivalAt, Simulation } from '../src/sim/simulation';
 import type { MapData } from '../src/sim/types';
-import real from '../src/data/kadikoy.json';
+import real from '../src/data/merkez.json';
 import { tinyMap } from './helpers';
 
 const line = () => tinyMap({ nodes: [[0, 0], [500, 0]], edges: [[0, 1]], homes: [[0, 0]], areas: [[1]] });

@@ -8,7 +8,7 @@ Kullanım:
   python3 tools/fetch_osm.py 40.9735 29.018 40.9985 29.0505 veri 4
 
 - api.openstreetmap.org tek istekte en çok 50.000 düğüm verir; alan `bolme x bolme`
-  parçaya ayrılır. HTTP 400 gelirse bolme değerini büyüt.
+  parçaya ayrılır, sınırı aşan parça kendiliğinden dörde bölünür.
 - Ham .osm dosyaları CIKIS_KLASORU/ham içine, ayrıştırılmış veri CIKIS_KLASORU/osm.pkl
   içine yazılır: (nodes, ways, rels, ntags, latest)
     nodes: {id: (lat, lon)}          ways: {id: ([node id...], {tag: değer})}
@@ -18,17 +18,24 @@ import sys, os, glob, pickle, collections, xml.etree.ElementTree as ET
 import requests
 
 def indir(s, w, n, e, ham, bolme):
+    """Alanı parça parça indirir; bir parça sınırı aşarsa (HTTP 400) dörde böler."""
     os.makedirs(ham, exist_ok=True)
-    for i in range(bolme):
-        for j in range(bolme):
-            bw = w + (e - w) * i / bolme; be = w + (e - w) * (i + 1) / bolme
-            bs = s + (n - s) * j / bolme; bn = s + (n - s) * (j + 1) / bolme
-            url = f"https://api.openstreetmap.org/api/0.6/map?bbox={bw:.5f},{bs:.5f},{be:.5f},{bn:.5f}"
-            r = requests.get(url, headers={"User-Agent": "map-fetch-script/1.0"}, timeout=180)
-            if r.status_code != 200:
-                sys.exit(f"{url} -> HTTP {r.status_code}: {r.text[:200]}\n(400 ise 'bolme' değerini büyüt)")
-            open(os.path.join(ham, f"map_{i}_{j}.osm"), "wb").write(r.content)
-            print(f"parça {i},{j}: {len(r.content)/1e6:.1f} MB")
+    sira = [(s + (n - s) * j / bolme, w + (e - w) * i / bolme, s + (n - s) * (j + 1) / bolme, w + (e - w) * (i + 1) / bolme)
+            for i in range(bolme) for j in range(bolme)]
+    while sira:
+        bs, bw, bn, be = sira.pop()
+        ad = os.path.join(ham, f"map_{bw:.5f}_{bs:.5f}_{be:.5f}_{bn:.5f}.osm")
+        if os.path.exists(ad): continue  # yarım kalan indirme kaldığı yerden sürer
+        url = f"https://api.openstreetmap.org/api/0.6/map?bbox={bw:.5f},{bs:.5f},{be:.5f},{bn:.5f}"
+        r = requests.get(url, headers={"User-Agent": "map-fetch-script/1.0"}, timeout=180)
+        if r.status_code == 400:
+            ms, mw = (bs + bn) / 2, (bw + be) / 2
+            sira += [(bs, bw, ms, mw), (bs, mw, ms, be), (ms, bw, bn, mw), (ms, mw, bn, be)]
+            continue
+        if r.status_code != 200: sys.exit(f"{url} -> HTTP {r.status_code}: {r.text[:200]}")
+        with open(ad + ".yarim", "wb") as f: f.write(r.content)
+        os.rename(ad + ".yarim", ad)
+        print(f"{len(r.content)/1e6:.1f} MB, kalan parça {len(sira)}", flush=True)
 
 def ayristir(ham):
     nodes, ways, rels, ntags, latest = {}, {}, {}, {}, ""

@@ -1,0 +1,158 @@
+# Resmî listedeki 153 toplanma alanının haritadaki yeri. Liste: Kadıköy Kaymakamlığı, 18.10.2021.
+# no | mahalle | ad | tür | yer | dayanak | uyarı
+# yer: enlem,boylam = belediyenin toplanma alanları haritasında o noktayı içeren parça (birden çok olabilir);
+#      park:ad = belediyenin park sınırları; osm:w1 = OpenStreetMap çizgisi; =131 = aynı yer; & ortak kısım, - çıkarılan kısım.
+# dayanak: ad = aynı ad haritada da yazıyor; eleme = ad haritada yazmıyor, mahallede eşleşmeyen tek uygun parça bu.
+1 | 19 Mayıs | Akasya Parkı | park | 40.97891,29.08689 | ad
+2 | 19 Mayıs | Ekin Parkı | park | 40.97846,29.09054 | ad
+3 | 19 Mayıs | Hürriyet Parkı | park | 40.97652,29.09180 | ad
+4 | 19 Mayıs | Toktaş Sokak Parkı | park | 40.97390,29.09226 | ad
+5 | 19 Mayıs | Kriton Curi Parkı | park | 40.97653,29.09382 | ad
+6 | 19 Mayıs | Zübeyde Hanım Parkı | park | 40.97170,29.09036 | ad
+7 | 19 Mayıs | Kuşluk Parkı | park | 40.97648,29.08400 | ad
+8 | 19 Mayıs | 19 Mayıs Parkı | park | 40.97621,29.08520 | ad
+9 | 19 Mayıs | Ormen Sitesi Parkı | park | 40.97525,29.09254 | ad
+10 | 19 Mayıs | Mustafa Nazmi Ersin Camii | cami | 40.97306,29.08602 -osm:w188203321 | ad
+11 | 19 Mayıs | Şöhret Kurşunoğlu Özel Eğitim Okulu | okul | 40.97752,29.08462 | ad
+12 | 19 Mayıs | Işık Okulları | okul | 40.97306,29.08602 &osm:w188203321 | ad
+13 | 19 Mayıs | Kazasker’deki yeşil alan | park | 40.97065,29.08434 | ad
+14 | Acıbadem | Acıbadem Parkı | park | 40.99895,29.03631 | ad
+15 | Acıbadem | Şehit Cemal Tüfekçioğlu Parkı | park | 41.00134,29.03419 | ad
+16 | Acıbadem | Sokullu Parkı | park | 40.99983,29.03332 | ad
+17 | Acıbadem | Üçgen Parkı (Atıf Bey Parkı) | park | 41.00959,29.04382 | ad
+18 | Acıbadem | Acıbadem Muhtarlık Parkı | park | 40.99869,29.03717 | ad
+19 | Acıbadem | Kuruçeşme Parkı | park | 41.00148,29.04009 | ad
+20 | Acıbadem | Ahmet Süt Camii | cami | 41.00509,29.03988 41.00517,29.04026 | ad
+21 | Acıbadem | Ahmet Sani Gezici Kız İmam Hatip Lisesi | okul | 41.00502,29.04576 | eleme
+22 | Acıbadem | Marmara Üniversitesi Güzel Sanatlar Fakültesi | üniversite | 41.00633,29.04593 | ad
+23 | Acıbadem | Özdemiroğlu İmam Hatip Ortaokulu | okul | 40.99446,29.03328 40.99476,29.03369 | ad
+24 | Acıbadem | Nautilus karşısındaki otopark | meydan | 41.00184,29.03275 | eleme
+25 | Acıbadem | Ayrılık Çeşmesi karşısındaki yeşil alan | park | 40.99718,29.03152 | ad
+26 | Acıbadem | Hukukçular Sitesi bahçesi | bahçe | 41.00438,29.04680 | ad
+27 | Acıbadem | Nautilus çevresi | meydan | 40.99988,29.03047 | eleme
+28 | Bostancı | Menekşe Parkı | park | 40.96062,29.10395 | ad
+29 | Bostancı | Kuloğlu Camii | cami | 40.95507,29.09356 | ad
+30 | Bostancı | Tatar Ağası Camii | cami | 40.96095,29.10288 | ad
+31 | Bostancı | 23 Nisan Zehra Hanım İmam Hatip Ortaokulu | okul | 40.95575,29.09687 | ad
+32 | Bostancı | Bostancı Atatürk Ortaokulu | okul | 40.95726,29.09845 | ad
+33 | Bostancı | Hayrullah Kefoğlu Anadolu Lisesi | okul | 40.95569,29.09626 | ad
+34 | Bostancı | Leman Kaya İlkokulu | okul | 40.95894,29.10949 | ad
+35 | Bostancı | Melih İsfendiyar İlkokulu | okul | 40.96306,29.09887 | ad
+36 | Bostancı | Mualla Selcanoğlu Meslek Lisesi | okul | 40.96275,29.09955 | ad
+37 | Bostancı | Mat Otomotiv bahçesi | bahçe | 40.95602,29.10023 | eleme
+38 | Bostancı | Eski Bostancı pazar yeri | meydan | 40.95827,29.10781 | eleme
+39 | Bostancı | Club Sporium | spor | 40.95988,29.10890 40.95933,29.10980 | ad
+40 | Bostancı | Kılıç Spor Tesisleri | spor | 40.95775,29.10594 | ad
+41 | Bostancı | Miltaş Spor Tesisleri | spor | 40.95939,29.08800 | ad
+42 | Bostancı | Bostancı Gösteri Merkezi bahçesi | meydan | 40.95708,29.10218 40.95694,29.10301 | ad
+43 | Caddebostan | Göztepe Parkı | park | 40.96951,29.05755 | ad
+44 | Caddebostan | 50. Yıl Tahran Anadolu Lisesi | okul | 40.96863,29.05502 | ad
+45 | Caddebostan | Şehit Orhun Göytan İlkokulu | okul | 40.96583,29.07501 | ad
+46 | Caddebostan | Tarım İl Müdürlüğü ön bahçesi | bahçe | 40.96715,29.06869 | eleme
+47 | Caferağa | Moda Camii yanındaki park | park | 40.98223,29.02582 | ad
+48 | Caferağa | Moda Parkı | park | 40.98093,29.02123 | ad
+49 | Caferağa | Kadıköy Anadolu Lisesi | okul | 40.98214,29.02879 &osm:w235253302 | ad
+50 | Caferağa | Saint-Joseph Fransız Lisesi | okul | 40.98214,29.02879 &osm:w235395224 | ad
+51 | Dumlupınar | Ahmet Sani Gezici Anadolu Lisesi | okul | 40.99586,29.05844 | ad
+52 | Dumlupınar | Mehmet Bayazıd Anadolu Lisesi | okul | 40.98708,29.05985 | ad
+53 | Dumlupınar | Medeniyet Üniversitesi | üniversite | 40.99495,29.06469 | ad
+54 | Dumlupınar | Fenerbahçe spor tesisleri ve yanındaki park | spor | 40.99507,29.05992 | eleme
+55 | Eğitim | Dayanışma Parkı | park | 40.99127,29.04245 | ad
+56 | Eğitim | Şehit Hakan Baylan Parkı | park | 40.99027,29.04752 | ad
+57 | Eğitim | Kemal Sunal Parkı | park | 40.98972,29.04360 | ad
+58 | Eğitim | SSK arkasındaki park | park | 40.98788,29.05699 | ad
+59 | Eğitim | Atatürk Fen Lisesi | okul | 40.98724,29.05298 &osm:w24533574 | ad
+60 | Eğitim | Marmara Üniversitesi | üniversite | 40.98724,29.05298 -osm:w24533574 | ad
+61 | Erenköy | Gardenya Çıkmazı Parkı | park | 40.97854,29.07678 | ad
+62 | Erenköy | Zihni Paşa Camii | cami | 40.97217,29.07703 | ad
+63 | Erenköy | Erenköy Kız Anadolu Lisesi | okul | 40.97677,29.07309 | ad
+64 | Erenköy | Erenköy Gönüllü Evi arkasındaki park | park | park:Erenköy Gönüllü Evi Arkası Park | ad
+65 | Fenerbahçe | Behice Yazgan Parkı | park | 40.97521,29.04278 | ad
+66 | Fenerbahçe | Çamlık (Ihlamur) Parkı | park | 40.97361,29.05163 | ad
+67 | Fenerbahçe | Nurettin Teksan Ortaokulu | okul | 40.97371,29.04229 | ad
+68 | Fenerbahçe | Feneryolu Halk Eğitim Merkezi | okul | 40.97603,29.04703 | ad
+69 | Feneryolu | 26 Mart Parkı | park | 40.98288,29.04580 | ad
+70 | Feneryolu | Feneryolu Muhtarlık Parkı | park | 40.98460,29.04854 | ad
+71 | Feneryolu | Kuyubaşı Parkı | park | 40.98556,29.04877 | ad
+72 | Feneryolu | Melahat Şefizade Okulu | okul | 40.98490,29.04584 | ad
+73 | Feneryolu | Mustafa Aykın İlkokulu | okul | 40.98174,29.05264 40.98164,29.05220 | ad
+74 | Feneryolu | Aden Tenis Akademisi ve basket sahaları | spor | 40.98273,29.04825 | eleme
+75 | Feneryolu | Teras Cafe çevresi | bahçe | 40.98221,29.04983 40.98212,29.05017 40.98229,29.04956 | eleme
+76 | Feneryolu | Sanat Parkı | park | 40.98745,29.04341 | ad
+77 | Fikirtepe | Fikirtepe Tepe Camii | cami | 40.99473,29.05498 | ad
+78 | Göztepe | Özgürlük Parkı | park | 40.97931,29.05636 | ad
+79 | Göztepe | Demokrasi Parkı | park | 40.97774,29.05673 | ad
+80 | Göztepe | Yeşilçeşme Sokak Parkı | park | 40.97388,29.05965 | ad
+81 | Göztepe | Karanfil Sokak Parkı ve futbol sahaları | park | 40.97972,29.07091 | ad
+82 | Göztepe | Nadirağa Parkı | park | 40.98069,29.06469 | ad
+83 | Göztepe | Ali Haydar Ersoy Ortaokulu | okul | 40.97341,29.05859 | ad
+84 | Göztepe | Avni Akyol Güzel Sanatlar Lisesi | okul | 40.97727,29.07158 | ad
+85 | Göztepe | İhsan Kurşunoğlu Anadolu Lisesi | okul | 40.97538,29.06620 | ad
+86 | Göztepe | İlhami Ahmed Örnekal İlkokulu | okul | 40.97273,29.05805 | ad
+87 | Göztepe | Mehmet Aydoslu İşitme Engelliler Ortaokulu | okul | 40.97811,29.06797 40.97782,29.06755 | ad
+88 | Göztepe | Yeşilçeşme Sokak spor alanı | spor | 40.97418,29.05909 | ad
+89 | Hasanpaşa | Yeni Salı Pazarı | meydan | 40.99757,29.05035 | ad
+90 | Hasanpaşa | Müze Gazhane | meydan | 40.99672,29.04313 | ad
+91 | Hasanpaşa | Söğütlüçeşme, belediye tarafı | meydan | 40.99245,29.03644 | ad | Listede yeşil alan, ama bugün burada Terminal Kadıköy var. Açık kalan bölümü önceden gidip gör.
+92 | Hasanpaşa | Kadıköy Anadolu İmam Hatip Lisesi | okul | 40.99883,29.05394 40.99923,29.05414 | ad
+93 | Hasanpaşa | Kadıköy İmam Hatip Ortaokulu | okul | 40.99607,29.04722 | ad
+94 | Hasanpaşa | Doğa Koleji ve yanındaki cami | okul | 41.00036,29.04632 | ad
+95 | Hasanpaşa | Söğütlüçeşme, stat tarafı | meydan | 40.99114,29.03662 | ad | Listede yeşil alan, ama bugün burada Terminal Kadıköy var. Açık kalan bölümü önceden gidip gör.
+96 | Koşuyolu | Öğretmenler Parkı | park | 41.00322,29.03003 | ad
+97 | Koşuyolu | Koşuyolu Parkı | park | 41.00841,29.03939 41.00677,29.03813 | ad
+98 | Koşuyolu | Manolya Parkı | park | park:Manolya Parkı | ad
+99 | Koşuyolu | Mimoza Parkı | park | 41.01197,29.03716 | ad
+100 | Koşuyolu | Şeker Parkı | park | 41.00833,29.03328 | ad
+101 | Koşuyolu | Yaşam Parkı | park | 41.00769,29.03530 | ad
+102 | Koşuyolu | Cenap Şehabettin İlkokulu | okul | osm:w237949319 | ad
+103 | Koşuyolu | Halil Türkkan Ortaokulu | okul | 41.00352,29.02920 41.00288,29.02879 | ad
+104 | Koşuyolu | Reşat Nuri Güntekin Ortaokulu | okul | 41.00909,29.03792 | ad
+105 | Koşuyolu | Samyeli futbol sahası | spor | 41.00692,29.03477 | eleme
+106 | Koşuyolu | Eski Koşuyolu Kalp Hastanesi bahçesi | meydan | 41.00709,29.03601 -park:Manolya Parkı | ad
+107 | Kozyatağı | Barış-1 Parkı | park | 40.96653,29.09878 | ad
+108 | Kozyatağı | Barış-2 Parkı | park | 40.96731,29.09979 | ad
+109 | Kozyatağı | Firuzan Toprak Parkı | park | 40.96435,29.09502 | ad
+110 | Kozyatağı | Sarı Kanarya Parkı | park | 40.97606,29.09694 | ad
+111 | Kozyatağı | Ahmet Taner Kışlalı Parkı | park | 40.97148,29.09226 | ad
+112 | Kozyatağı | Ilgın Parkı | park | 40.97338,29.09806 | ad
+113 | Kozyatağı | Afet Eğitim Parkı | park | 40.97534,29.09709 | ad
+114 | Kozyatağı | Mehmet Çavuş Camii | cami | 40.97201,29.09600 | ad
+115 | Kozyatağı | Hakkı Değer Ortaokulu | okul | 40.96367,29.09535 | ad
+116 | Kozyatağı | İlhami Ertem Ortaokulu | okul | 40.97386,29.09678 | ad
+117 | Kozyatağı | Şükran Karabelli İlkokulu | okul | 40.96840,29.09320 | ad
+118 | Kozyatağı | Kozyatağı metro girişi | meydan | 40.97510,29.09838 | eleme
+119 | Merdivenköy | Çınar Parkı | park | 40.98493,29.05991 | ad
+120 | Merdivenköy | Leylak Parkı | park | 40.98422,29.06351 | ad
+121 | Merdivenköy | Eylül Parkı | park | 40.98910,29.07687 | ad
+122 | Merdivenköy | Özlem Sokak Parkı | park | 40.98504,29.07448 | ad
+123 | Merdivenköy | Dumlupınar Parkı | park | 40.98906,29.06176 | ad
+124 | Merdivenköy | Onay Sitesi Parkı | park | 40.98850,29.06618 | ad
+125 | Merdivenköy | Çamlık Parkı | park | 40.98968,29.06782 | ad
+126 | Merdivenköy | Şahkulu Dergâhı bahçesi | bahçe | 40.98851,29.07485 | eleme
+127 | Merdivenköy | Göztepe Halil Türkkan Ortaokulu | okul | 40.99348,29.06711 | ad
+128 | Merdivenköy | Mustafa Saffet Anadolu Lisesi | okul | 40.98897,29.06867 | ad
+129 | Merdivenköy | Eski (Papyon) kurban pazarı alanı | meydan |  | bulunamadı
+130 | Merdivenköy | Merdivenköy Salı Pazarı | meydan |  | bulunamadı
+131 | Osmanağa | Gazi Mustafa Kemal Paşa Ortaokulu | okul | 40.99303,29.02985 40.99304,29.02922 | ad
+132 | Osmanağa | Kuşdili İSPARK otoparkı | meydan | 40.99049,29.03314 | ad
+133 | Osmanağa | Altıyol Boğa karşısındaki park | park | 40.99003,29.02924 | ad
+134 | Rasimpaşa | Gazi Mustafa Kemal Paşa Ortaokulu | okul | =131 | ad
+135 | Rasimpaşa | Söğütlüçeşme Kapalı Otoparkı | otopark | 40.99255,29.03375 | ad | Haritada burası kapalı bir otopark binası, açık alan değil. Kontrol edilmeden içine girme.
+136 | Rasimpaşa | Eski istasyon binası önündeki otopark | meydan | 40.99445,29.03182 | eleme
+137 | Sahrayıcedit | 23 Nisan Parkı (Sahrayıcedit) | park | 40.98466,29.08344 | ad
+138 | Sahrayıcedit | Defne Parkı | park | 40.97836,29.08262 | ad
+139 | Sahrayıcedit | Dostluk Parkı | park | 40.98061,29.08556 | ad
+140 | Sahrayıcedit | Milli Hakimiyet Parkı | park | 40.97917,29.07992 | ad
+141 | Sahrayıcedit | Doğa Parkı | park | 40.98503,29.08459 | ad
+142 | Sahrayıcedit | Halk Sokak Parkı (Esin Işık Parkı) | park | 40.98365,29.08849 | ad
+143 | Sahrayıcedit | Merdivenköy Parkı | park | park:Merdivenköy Parkı | ad
+144 | Sahrayıcedit | Erguvan Parkı | park | 40.98519,29.08766 | ad
+145 | Sahrayıcedit | Hilton Oteli yanındaki park | park | 40.98714,29.08505 | ad
+146 | Sahrayıcedit | Merdivenköy Koru Parkı | park | park:Koru Parkı | ad
+147 | Sahrayıcedit | Arapgirli Parkı | park | 40.98421,29.08700 | ad
+148 | Sahrayıcedit | Mengi Parkı | park | 40.98255,29.08692 | ad
+149 | Suadiye | Suadiye Tren İstasyonu Parkı | park | 40.96084,29.08358 | ad
+150 | Suadiye | Suadiye Hacı Mustafa Tarman Anadolu Lisesi | okul | 40.96194,29.08844 | ad
+151 | Suadiye | Mehmet Karamancı İlkokulu | okul | 40.95991,29.08952 | ad
+152 | Suadiye | Suadiye Camii | cami | 40.96232,29.07960 | ad
+153 | Zühtüpaşa | 23 Nisan Parkı | park | 40.98916,29.03849 | ad

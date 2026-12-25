@@ -54,7 +54,7 @@ function variant(g: Graph, stairs: boolean, careful: boolean): Graph {
 export const unsafe = (a: AreaData): boolean => a.low || a.coastal;
 
 /** Alan seçerken yürüme uzaklığına eklenen pay (m): alçak alan ancak başka yer kalmadıysa seçilir. */
-const handicap = (a: AreaData) => (unsafe(a) ? 1e5 : 0) + (a.approx ? 200 : 0) + (a.m2 < 1000 ? 150 : 0);
+const handicap = (a: AreaData) => (unsafe(a) ? 1e5 : 0) + (a.note ? 300 : 0) + (a.kind === 'otopark' ? 2000 : 0) + (a.m2 < 1000 ? 150 : 0);
 
 /** Bir noktadan, izin verilen alanlardan birine yol; ulaşılamıyorsa null. */
 export function planRoute(map: MapData, graph: Graph, x: number, y: number, walker: Walker, blocks: Blocks, { open, careful = false }: Search): Plan | null {

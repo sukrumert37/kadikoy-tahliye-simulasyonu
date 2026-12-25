@@ -1,7 +1,7 @@
 /** tools/build_data.py çıktısı. Bütün koordinatlar desimetre: x doğu, y kuzey. */
 export interface MapData {
   /** origin: [enlem, boylam] (0,0) noktası; perDegree: [bir derece boylam, bir derece enlem] metre */
-  meta: { place: string; date: string; official: string; bounds: number[]; origin: number[]; perDegree: number[]; buildings: number; buildingsWithLevels: number };
+  meta: { region: string; place: string; date: string; official: string; bounds: number[]; origin: number[]; perDegree: number[]; buildings: number; buildingsWithLevels: number };
   names: string[];
   nodes: number[];
   /** [başlangıç düğümü, bitiş düğümü, sınıf 0-7, genişlik, ad indeksi, noktalar, yandaki binaların enkaz riski 0-100] */
@@ -20,6 +20,10 @@ export interface MapData {
   areas: AreaData[];
   /** Çerçevenin hemen dışındaki resmî alanlar [ad, x, y] */
   outside: [string, number, number][];
+  /** İlçe sınırı; resmî liste yalnızca bunun içini kapsar */
+  district: number[][];
+  /** Belediyenin tahliye yolu olarak işaretlediği yol parçaları */
+  evac: number[];
   /** [ad, x, y, tür: 0 semt, 1 tanınan yer, 2 hastane, 3 itfaiye] */
   places: [string, number, number, number][];
   trees: number[];
@@ -39,12 +43,13 @@ export interface AreaData {
   elev: number;
   /** Alçak bölgede mi */
   low: boolean;
-  /** Listede adresi olmayan, yeri tariften çıkarılan alan */
-  approx?: boolean;
+  /** Gitmeden bilinmesi gereken: şantiye, yapılaşma, kapalı bina… */
+  note?: string;
   c: number[];
   /** Alana giriş sayılan yol düğümleri */
   src: number[];
-  poly: number[];
+  /** Alanın parçaları, en büyüğü başta */
+  polys: number[][];
 }
 
 /** Metre cinsinden, yola dökülmüş enkaz. */
