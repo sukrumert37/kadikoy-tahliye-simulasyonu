@@ -2,10 +2,10 @@
 """OpenStreetMap verisini resmî API'den indirir, ayrıştırır ve özetler.
 
 Kullanım:
-  python3 -I osm_indir.py GUNEY BATI KUZEY DOGU CIKIS_KLASORU [bolme]
+  python3 tools/fetch_osm.py GUNEY BATI KUZEY DOGU CIKIS_KLASORU [bolme]
 
-Örnek (Kastamonu Merkez):
-  python3 -I osm_indir.py 41.364 33.760 41.390 33.792 /scratch/osm 2
+Örnek (Kadıköy merkezi):
+  python3 tools/fetch_osm.py 40.9735 29.018 40.9985 29.0505 veri 4
 
 - api.openstreetmap.org tek istekte en çok 50.000 düğüm verir; alan `bolme x bolme`
   parçaya ayrılır. HTTP 400 gelirse bolme değerini büyüt.

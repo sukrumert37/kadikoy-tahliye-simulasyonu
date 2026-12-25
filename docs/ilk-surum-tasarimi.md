@@ -1,5 +1,7 @@
 # Kadıköy tahliye simülasyonu: tasarım (ilk sürüm)
 
+> 24 Aralık 2026 tarihli ilk sürümün belgesidir. Güncel durum için [README](../README.md).
+
 **Neden:** Kariyer portföyü. 30 saniyede anlaşılan, kodu da incelenmeye değer bir demo.
 İleride 50.000 kişiye, başka ilçelere ve uzman doğrulamasına açılabilmeli.
 

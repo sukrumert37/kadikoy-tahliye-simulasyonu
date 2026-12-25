@@ -1,9 +1,11 @@
 # Kadıköy tahliye simülasyonu: uygulama planı
 
+> 24 Aralık 2026 tarihli ilk sürümün belgesidir. Güncel durum için [README](../README.md).
+
 **Goal:** Gerçek harita üstünde 1.000 kişilik, enkaz bırakılabilen tahliye simülasyonu.
 **Architecture:** Python veri hattı → tek JSON → saf TypeScript çekirdek (`src/sim`) → three.js görünümü ve arayüz.
 **Tech Stack:** TypeScript, Vite, Vitest, three.js, Python + shapely.
-**Spec:** `docs/superpowers/specs/2026-12-24-kadikoy-tahliye-design.md`
+**Spec:** `docs/ilk-surum-tasarimi.md`
 
 ## Review Focus
 - Enkazla tamamen kapanan bölge: kişiler donmaz, "yolu kapalı" sayılır, enkaz kalkınca devam eder.
