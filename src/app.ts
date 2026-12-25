@@ -21,14 +21,14 @@ const SPEEDS = [10, 30, 60];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 type Tab = 'sim' | 'plan' | 'guide';
-const TABS: Tab[] = ['sim', 'plan', 'guide'];
+const TABS: Tab[] = ['plan', 'guide', 'sim'];
 /** Haritanın üstüne boyanan bilgi. Renkler tek tonda açıktan koyuya gider: koyu olan daha uzun ya da daha riskli. */
 type Layer = 'time' | 'risk' | 'low' | 'evac';
 const LAYERS: Record<Layer, { button: string; title: string; steps: [string, string][] }> = {
-  time: { button: 'Yürüme süresi', title: 'En yakın açık alana yürüme', steps: [['#5698db', '3 dk’dan az'], ['#2f6fbd', '3-6 dk'], ['#1b478b', '6-10 dk'], ['#081f4a', '10 dk’dan çok'], ['#d1003f', 'Ulaşılamıyor']] },
+  time: { button: 'Yürüme süresi', title: 'Denemede en yakın açık alana yürüme', steps: [['#5698db', '3 dk’dan az'], ['#2f6fbd', '3-6 dk'], ['#1b478b', '6-10 dk'], ['#081f4a', '10 dk’dan çok'], ['#d1003f', 'Ulaşılamıyor']] },
   risk: { button: 'Dar sokaklar', title: 'Bina yıkılırsa yolun kapanma ihtimali', steps: [['#cd78a2', 'Düşük'], ['#a53a70', 'Orta'], ['#560b31', 'Yüksek']] },
   low: { button: 'Alçak bölge', title: '', steps: [[LOW_COLOR, 'Denizden 10 m’den az yüksek: deniz kabarırsa su basabilir']] },
-  evac: { button: 'Yardım yolları', title: '', steps: [['#1560d0', 'Belediyenin tahliye ve yardım yolları: arabayla çıkma, park etme, ambulansa yol bırak']] },
+  evac: { button: 'Yardım yolları', title: '', steps: [['#1560d0', 'Belediyenin tahliye ve yardım yolları, onun harita resminden yaklaşık okundu; eksik ya da fazla sokak olabilir. Arabayla çıkma, park etme, ambulansa yol bırak']] },
 };
 /** Sayfa yenilenince ya da başka bölgeye geçince korunan durum. Enkaz ve kapalı alanlar yalnızca aynı bölgede anlamlıdır. */
 export interface Saved {
@@ -43,7 +43,7 @@ export interface Shell {
   /** Başka bölgenin haritasını açar; indirilemezse false. */
   travel(to: Region, change: Saved): Promise<boolean>;
 }
-export interface Running { saved(): Saved; stop(): void }
+export interface Running { saved(): Saved; stop(): void; setOff(): void }
 const CLOSE = 1300; // m: bir mahalleye bakarken görünen uzaklık
 
 export function start(map: MapData, photo: string, saved: Saved, shell: Shell): Running {
@@ -55,7 +55,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
   let view: MapView | null = null;
   let look: Look = memory.get('look') === 'uydu' ? 'uydu' : 'maket';
-  let tab: Tab = saved.tab ?? 'sim';
+  let tab: Tab = saved.tab ?? 'plan';
   const same = saved.region === shell.region.id;
   let debris: Debris[] = (same && saved.debris) || [];
   let closed = new Set<number>((same && saved.closed) || []);
@@ -87,14 +87,13 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
   // --- kişisel plan ---
   const plan = new PlanPanel(map, sim.graph, {
-    blocks: () => sim.blocks,
-    closed: () => closed,
     near: (lat, lon) => {
       const to = betterRegion(shell.regions, shell.region, lat, lon), q = quarterAt(shell.quarters, lat, lon);
       if (q) { quarter.value = q[0]; memory.set('mahalle', q[0]); }
       if (to) move(to);
       return leaving;
     },
+    forgotten: () => { quarter.value = ''; quiet.forget(); },
     inDistrict: (x, y) => map.district.some((p) => insidePolygon(p, x * 10, y * 10)),
     show: (home, way, focus) => {
       labels.setHome(home && tab === 'plan' ? home : null, plan.walking ? 'Sen' : 'Evin');
@@ -138,7 +137,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       : `${count(lost)} kişi toplanma alanına ulaşamıyor.`;
     const avg = delays.reduce((a, b) => a + b, 0) / (delays.length || 1);
     $('impact').textContent = !changed
-      ? 'Şu an bütün yollar açık. Haritadaki bir yola dokunup ne değiştiğine bak.'
+      ? 'Bu denemede henüz enkaz yok. Haritadaki bir yola dokunup ne değiştiğine bak.'
       : [
         delays.length ? `${count(delays.length)} kişinin varışı ortalama ${duration(avg)} gecikiyor.` : lost ? '' : 'Gecikmesi belirgin olan kimse yok.',
         reachable && diff >= 1 ? `${count(PEOPLE * 0.95)} kişinin varması ${duration(diff)} uzuyor.` : '',
@@ -152,13 +151,12 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     if (debris.length) touched = true;
     setPlaying(playing);
     renderLayer();
-    if (tab === 'plan') plan.update(false);
   }
 
-  /** Yürüyen kişinin haritasında simülasyonun hayalî enkazı görünmez, yalnızca kendi işaretleri görünür. */
+  /** Denemenin hayalî enkazı yalnızca kendi sekmesinde görünür; plan sekmesinde yürüyen kişinin kendi işaretleri görünür. */
   function renderClosures(): void {
-    const own = tab === 'plan' ? plan.obstacles : null;
-    view?.setClosures(own ?? debris, own ? new Set() : closed);
+    const real = tab === 'sim' ? null : tab === 'plan' && plan.obstacles || [];
+    view?.setClosures(real ?? debris, real ? new Set() : closed);
   }
 
   // --- haritayı renklendirme ---
@@ -168,7 +166,8 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   const timeClass = (sec: number) => (sec === Infinity ? 4 : sec < 180 ? 0 : sec < 360 ? 1 : sec < 600 ? 2 : 3);
   function renderLayer(): void {
     // Öneri alçak bölgeden kaçındığı için plan sekmesinde o bölge hep görünür.
-    const shown = layer ?? (tab === 'plan' || lowland.some((i) => closed.has(i)) ? 'low' : null);
+    // "Yürüme süresi" denemedeki enkaza göre hesaplandığı için yalnızca deneme sekmesinde görünür.
+    const shown = (tab === 'sim' || layer !== 'time' ? layer : null) ?? (tab === 'plan' || (tab === 'sim' && lowland.some((i) => closed.has(i))) ? 'low' : null);
     view?.setLow(shown === 'low');
     view?.setRoads(shown === 'time' ? sim.graph.edges.map((_, i) => timeClass(sim.walkFrom(i))) : shown === 'risk' ? riskClass : shown === 'evac' ? evacClass : null,
       shown ? LAYERS[shown].steps.map((s) => s[0]) : []);
@@ -204,7 +203,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     const li = document.createElement('li');
     const name = document.createElement('span'), num = document.createElement('b'), btn = document.createElement('button');
     name.textContent = a.name;
-    const note = [plan.risky(i) ? `Alçakta, denizden yaklaşık ${Math.round(a.elev)}\u00a0m yüksek` : '', a.note ? a.note.replace(/\.$/, '') : ''].filter(Boolean).join('. ');
+    const note = [a.guess ? 'Yeri doğrulanmadı' : '', plan.risky(i) ? `Alçakta, denizden yaklaşık ${Math.round(a.elev)}\u00a0m yüksek` : '', a.note ? a.note.replace(/\.$/, '') : ''].filter(Boolean).join('. ');
     if (note) name.append(Object.assign(document.createElement('small'), { textContent: note }));
     btn.onclick = () => toggleArea(i);
     li.append(name, num, btn);
@@ -225,7 +224,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       btn.setAttribute('aria-label', `${map.areas[i].name}: ${off ? 'aç' : 'kapat'}`);
       li.classList.toggle('off', off);
     });
-    labels.setState(tab === 'sim' ? arrived : null, tab === 'plan' && plan.walking ? new Set() : closed, tab === 'plan' ? plan.chosen : -1);
+    labels.setState(tab === 'sim' ? arrived : null, tab === 'sim' ? closed : new Set(), tab === 'plan' ? plan.chosen : -1);
     chart.setTime(sim.time);
     $('clock').textContent = clock(sim.time);
     view?.setPeople(tab === 'sim' ? sim : null);
@@ -234,7 +233,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   // --- zaman ---
   function setPlaying(on: boolean): void {
     playing = on;
-    $('play').textContent = on ? 'Duraklat' : !sim.time ? 'Tahliyeyi başlat' : finished() ? 'Baştan izle' : 'Devam et';
+    $('play').textContent = on ? 'Duraklat' : !sim.time ? 'Denemeyi başlat' : finished() ? 'Baştan izle' : 'Devam et';
     renderHint();
     renderState();
   }
@@ -275,7 +274,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   // --- sekmeler ---
   function renderHint(): void {
     const text = laggy ? 'Harita takılıyorsa sağdaki 2B düğmesine dokun'
-      : tab === 'plan' && plan.waiting ? 'Beklemek istemezsen bulunduğun yere dokun'
+      : tab === 'plan' && plan.waiting ? 'Haritada bulunduğun yere dokun'
         : tab === 'plan' && !plan.home && !plan.walking ? 'Haritada evine dokun'
           : tab === 'sim' && !touched && !playing && !sim.time ? 'Bir yola dokun, oraya enkaz düşsün' : '';
     hint.textContent = text;
@@ -291,7 +290,8 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       b.tabIndex = on ? 0 : -1;
       $(`p-${t}`).hidden = !on;
     }
-    $('transport').hidden = tab !== 'sim';
+    $('transport').hidden = $('trial').hidden = tab !== 'sim';
+    stage.classList.toggle('trying', tab === 'sim');
     tip.hidden = true;
     $('panel').scrollTop = 0;
     renderLayer();
@@ -302,7 +302,6 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     setPlaying(playing);
   }
   for (const t of TABS) $(`t-${t}`).onclick = () => { setTab(t); if (t === 'plan') plan.goHome(); };
-  $('go').onclick = () => { setTab('plan'); plan.setOff(); };
   $('tabs').onkeydown = (e) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0;
     if (!step) return;
@@ -335,25 +334,25 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       down: (e) => { fingers.add(e.id); press = fingers.size === 1 ? e : null; tip.hidden = true; }, // iki parmak: yakınlaştırma
       cancel: (e) => { fingers.delete(e.id); press = null; },
       move: (e) => {
-        if (!e.mouse || e.held || tab === 'guide' || (tab === 'plan' && plan.walking && !plan.waiting)) return;
+        if (!e.mouse || e.held || tab === 'guide' || (tab === 'plan' && !plan.tappable)) return;
         cancelAnimationFrame(hovering);
         hovering = requestAnimationFrame(() => {
           const t = target(e);
           canvas.style.cursor = t && (t.hit || t.old >= 0) ? 'pointer' : 'grab';
           if (!t || (!t.hit && t.old < 0)) { tip.hidden = true; return; }
           const road = t.hit && map.names[sim.graph.edges[t.hit.edge].name];
-          say(tab === 'plan' ? (plan.waiting ? 'Buradayım' : 'Evim burada') : t.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
+          say(tab === 'plan' ? (plan.walking ? 'Buradayım' : 'Evim burada') : t.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
         });
       },
       up: (e) => {
         fingers.delete(e.id);
         const p = press;
         press = null;
-        if (!p || p.id !== e.id || tab === 'guide' || (tab === 'plan' && plan.walking && !plan.waiting) || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
+        if (!p || p.id !== e.id || tab === 'guide' || (tab === 'plan' && !plan.tappable) || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
         const t = target(e);
         if (!t) return;
         if (tab === 'plan') {
-          if (t.hit) plan.setHome(t.p[0], t.p[1]); else say('Burada yol yok. Evine dokun.', e);
+          if (t.hit) plan.tap(t.p[0], t.p[1]); else say('Burada yol yok. Bir sokağa dokun.', e);
           return;
         }
         if (t.old >= 0) debris.splice(t.old, 1);
@@ -414,7 +413,12 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       if (Math.hypot(place[0] - whole[0], place[1] - whole[1]) < 20 && Math.abs(place[2] / whole[2] - 1) < 0.02) place = undefined;
     }
     view?.dispose();
-    view = next ?? new FlatView(map, sim.graph);
+    try { view = next ?? new FlatView(map, sim.graph); } catch (err) {
+      console.warn('Harita çizilemedi', err);
+      view = null;
+      plan.say('Bu cihazda harita çizilemedi. Yol yazıyla gösterilir; “Ne yapmalı” bölümü ve 112 düğmesi çalışır.');
+      return;
+    }
     laggy = false;
     holder.append(view.canvas);
     listen(view.canvas);
@@ -452,10 +456,10 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   const source = $('source');
   source.textContent = 'Bu bir gösterim, resmî tahliye planı değil. Toplanma alanları ';
   source.append(link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', `Kadıköy Kaymakamlığının ${m.official} tarihli listesinden`),
-    ' alındı, yerleri ',
-    link('https://acikveri.kadikoy.bel.tr', 'Kadıköy Belediyesinin açık veri haritasıyla'), ' kesinleştirildi. Liste değişmiş olabilir: ',
-    link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
-  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
+    ' alındı; güncel olduğu doğrulanmadı. Yerlerinin çoğu ',
+    link('https://acikveri.kadikoy.bel.tr', 'Kadıköy Belediyesinin açık veri haritasıyla'), ' aynı adla eşleşiyor. 13 alanın yeri adıyla bulunamadı, tahmin edildi; bunlar ve durumu belirsiz olanlar haritada “?” ile görünür, önerilmez. ',
+    link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'Kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
+  $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir; “alçak bölge” bunlardan hesaplandı, resmî tsunami haritası değildir. Köprü, tünel, kapı ve merdivenler haritada işaretlendiği kadar bilinir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
   const quiet = guide();
 
   onResize(stage, resize);
@@ -485,11 +489,12 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   };
   requestAnimationFrame(loop);
 
-  // Tarayıcı sınamaları için kanca (tests/browser.mjs)
-  Object.assign(window, { __sim: { sim, map, plan, region: shell.region.id, get debris() { return debris; }, get view() { return view; } } });
+  // Tarayıcı sınamaları için kanca (tests/browser.mjs); yalnızca otomatik sınama tarayıcısında açılır.
+  if (navigator.webdriver) Object.assign(window, { __sim: { sim, map, plan, region: shell.region.id, get debris() { return debris; }, get view() { return view; } } });
   return {
+    setOff: () => { setTab('plan'); plan.setOff(); },
     saved: () => ({ region: shell.region.id, debris, closed: Array.from(closed), round: randomRound, tab, layer, plan: plan.saved() }),
-    stop: () => { alive = false; mounting++; quiet(); plan.stop(); cancelAnimationFrame(hovering); view?.dispose(); view = null; },
+    stop: () => { alive = false; mounting++; quiet.stop(); plan.stop(); cancelAnimationFrame(hovering); view?.dispose(); view = null; },
   };
 }
 

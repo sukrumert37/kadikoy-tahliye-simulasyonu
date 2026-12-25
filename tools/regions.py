@@ -9,19 +9,24 @@ REGIONS = {  # kimlik: (ad, güney, batı, kuzey, doğu)
     "merkez": ("Merkez, Moda, Yeldeğirmeni", 40.9735, 29.0180, 40.9985, 29.0505),
     "kosuyolu": ("Koşuyolu, Acıbadem, Hasanpaşa", 40.9900, 29.0170, 41.0135, 29.0530),
     "goztepe": ("Fikirtepe, Eğitim, Dumlupınar", 40.9755, 29.0385, 41.0050, 29.0745),
-    "fenerbahce": ("Fenerbahçe, Göztepe, Caddebostan", 40.9630, 29.0325, 40.9840, 29.0710),
+    "fenerbahce": ("Fenerbahçe, Göztepe, Caddebostan", 40.9625, 29.0305, 40.9840, 29.0710),
     "sahrayicedit": ("Merdivenköy, Sahrayıcedit", 40.9770, 29.0625, 40.9960, 29.0940),
     "erenkoy": ("Erenköy, 19 Mayıs, Suadiye", 40.9565, 29.0600, 40.9860, 29.0995),
-    "bostanci": ("Bostancı, Kozyatağı", 40.9510, 29.0715, 40.9785, 29.1105),
+    "bostanci": ("Bostancı, Kozyatağı", 40.9490, 29.0715, 40.9785, 29.1120),
 }
-KY = 111050  # m, bir derece enlem
+
+def degree(lat):
+    """Bir derece boylam ve enlemin metre karşılığı (WGS84 elipsoidi)."""
+    a, e2, f = 6378137, 0.00669437999014, math.radians(lat)
+    w = 1 - e2 * math.sin(f) ** 2
+    return math.pi / 180 * a * math.cos(f) / math.sqrt(w), math.pi / 180 * a * (1 - e2) / w ** 1.5
 
 class Region:
     def __init__(self, key):
         self.key = key
         self.name, self.S, self.W, self.N, self.E = REGIONS[key]
         self.lat, self.lon = (self.S + self.N) / 2, (self.W + self.E) / 2  # (0,0) noktası haritanın tam ortası olmalı
-        self.kx, self.ky = 111320 * math.cos(math.radians(self.lat)), KY
+        self.kx, self.ky = degree(self.lat)
     def xy(self, lat, lon): return ((lon - self.lon) * self.kx, (lat - self.lat) * self.ky)
     def earth(self, x, y): return (self.lat + y / self.ky, self.lon + x / self.kx)
 

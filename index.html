@@ -3,16 +3,26 @@
 <head>
 <meta charset="utf-8">
 <title>Kadıköy tahliye simülasyonu</title>
-<meta name="claude:search" content="Bütün Kadıköy'ün gerçek harita verisinden kurulmuş 3B maketi üzerinde afet tahliye simülasyonu ve toplanma alanı bulucu. Kişi evine dokunur ya da konumunu verir, yakın ve güvenli resmî toplanma alanının yolunu görür. 1.000 kişi binalardan çıkıp toplanma alanlarına yürür; haritaya dokunarak yola enkaz bırakılır ve tahliye süresinin değişimi izlenir. Beyaz bina maketi, yeşil toplanma alanı tabelaları, tahliye eğrisi.">
+<meta name="claude:search" content="Kadıköy için deprem rehberi ve toplanma alanı bulucu. Üstte acil durum düğmeleri vardır: yer sallanıyor, 112'yi ara, sarsıntı durdu alana götür. Kişi evine dokunur ya da konumunu verir, yakınındaki resmî toplanma alanının köprü ve tünelden geçmeyen yolunu, uyarılarıyla görür. Bütün Kadıköy'ün gerçek harita verisinden 3B maketi, ne yapmalı rehberi, afet çantası listesi ve hayalî enkazla tahliye denemesi içerir.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
+<section id="now" aria-label="Acil durum">
+  <div id="nowRow">
+    <button id="shake">Yer sallanıyor</button>
+    <a id="call" href="tel:112">112’yi ara</a>
+    <button id="go">Sarsıntı durdu, alana götür</button>
+  </div>
+  <p id="state" role="status">Canlı hasar bilgisi yok.</p>
+</section>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askHead" hidden></div>
 <main id="map" aria-label="Kadıköy haritası">
   <div id="view"></div>
   <div id="labels"></div>
   <p id="tip" hidden></p>
   <p id="loading"><span>Harita kuruluyor</span></p>
   <p id="hint" hidden></p>
+  <p id="trial" hidden>Deneme: gerçek durum değil</p>
   <div id="looks" role="group" aria-label="Harita görünümü">
     <button id="maket">Maket</button><button id="uydu">Uydu</button>
   </div>
@@ -25,7 +35,7 @@
     <button id="flat">2B</button>
   </div>
   <div id="transport" role="group" aria-label="Zaman">
-    <button id="play">Tahliyeyi başlat</button>
+    <button id="play">Denemeyi başlat</button>
     <output id="clock" aria-label="Geçen süre">00:00</output>
     <div id="speeds" role="group" aria-label="Hız"></div>
     <button id="restart" aria-label="Başa al"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z"/></svg><span>Başa al</span></button>
@@ -34,20 +44,20 @@
 <aside id="panel">
   <div id="top">
     <div class="head"><h1>Kadıköy tahliye</h1><select id="quarter" aria-label="Haritada mahalleye git"><option value="" disabled selected>Mahalleni seç</option></select></div>
-    <button id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19 20.5l-7-4-7 4z"/></svg>Beni toplanma alanına götür</button>
     <div id="tabs" role="tablist" aria-label="Bölümler">
-      <button role="tab" id="t-sim" aria-controls="p-sim">Simülasyon</button>
       <button role="tab" id="t-plan" aria-controls="p-plan">Evimin planı</button>
       <button role="tab" id="t-guide" aria-controls="p-guide">Ne yapmalı</button>
+      <button role="tab" id="t-sim" aria-controls="p-sim">Dene ve öğren</button>
     </div>
   </div>
 
-  <div id="p-sim" role="tabpanel" aria-labelledby="t-sim">
+  <div id="p-sim" role="tabpanel" aria-labelledby="t-sim" hidden>
     <header>
       <p id="result" class="big"></p>
       <div id="crowd"></div>
     </header>
     <section>
+      <p class="small">Bu sekme bir denemedir: kişiler, enkaz ve kapalı alanlar hayalîdir, evinin planını etkilemez.</p>
       <p id="impact" aria-live="polite"></p>
       <div id="chart"></div>
     </section>
@@ -77,17 +87,27 @@
     </section>
   </div>
 
-  <div id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+  <div id="p-plan" role="tabpanel" aria-labelledby="t-plan">
     <header>
       <p id="planResult" class="big" aria-live="polite"></p>
       <p id="walkWay" hidden></p>
       <div id="walkRow" hidden><button id="walkBlocked" class="go">Önüm kapalı</button><button id="walkEnd" class="go quiet">Bitir</button></div>
+      <p id="planList" class="fine"></p>
     </header>
     <p id="planNote" class="note" role="status" hidden></p>
+    <section id="message" hidden>
+      <h2>Gönderilecek mesaj</h2>
+      <p id="msgText" class="note"></p>
+      <label id="msgPlaceRow" class="tick"><input id="msgPlace" type="checkbox">Şu an bulunduğum yeri de yaz</label>
+      <div class="row"><button id="msgSend"></button><button id="msgClose">Vazgeç</button></div>
+      <p class="small">Mesajı program göndermez: Gönder’e sen basarsın. Gittiğini mesaj uygulamasından kontrol et, gitmediyse birkaç dakika sonra yeniden dene.</p>
+    </section>
     <section id="walkInfo" hidden>
       <p id="walkLow" class="warn" hidden>Alçak bölgedesin. Kuvvetli depremden sonra deniz kabarabilir: durma, denizden ve dereden uzağa yürü.</p>
-      <p><b>Program hasarı göremez, yalnızca haritayı bilir.</b> Yol tehlikeli görünüyorsa girme, “Önüm kapalı” düğmesine dokun. Binalardan, duvarlardan ve elektrik tellerinden uzak yürü; ekrana değil yola bak.</p>
-      <div class="row"><button id="walkFine">İyiyim mesajı yaz</button><a href="tel:112">112’yi ara</a></div>
+      <ul id="walkCare" class="why"></ul>
+      <p><b>Görevliler başka bir yön gösterirse onlara uy.</b> Program hasarı göremez, yolun açık ve güvenli olduğunu bilmez. Tehlikeli görünen yola girme, “Önüm kapalı” düğmesine dokun. Binalardan, duvarlardan ve elektrik tellerinden uzak yürü; ekrana değil yola bak.</p>
+      <div class="row"><button id="walkFine">İyiyim mesajı yaz</button></div>
+      <p class="small">Ekran kapalıyken konum izlenmez, açınca yenilenir.</p>
     </section>
     <div id="planHome">
     <section>
@@ -95,6 +115,7 @@
         <button id="locate">Konumumu kullan</button>
         <button id="share">Aileme gönder</button>
       </div>
+      <p class="small">Seçtiğin ev ve aşağıda yazdıkların yalnızca bu cihazda saklanır, hiçbir yere gönderilmez. <button id="forget" class="link" hidden>Hepsini sil</button></p>
       <h2>Kim yürüyecek?</h2>
       <div id="walkers" class="choice" role="group" aria-label="Kim yürüyecek?"></div>
     </section>
@@ -106,11 +127,12 @@
         <p><button id="planAuto" class="link" hidden>Önerilen alana dön</button></p>
         <h2>Yol</h2>
         <p id="planWay"></p>
-        <p id="planWheel" class="small" hidden>Bu yol merdivenden geçmez. Kaldırım yüksekliği ve eğim haritada olmadığı için yolu önceden bir kez dene.</p>
+        <p id="planWheel" class="small" hidden>Bu yol merdivenden ve haritada tekerlekli sandalyeye uygun değil diye işaretlenmiş yerlerden geçmez. Kaldırım yüksekliği ve eğim haritada olmadığı için yolu önceden bir kez dene.</p>
+        <p id="planAuto2" class="small">Yol harita verisinden otomatik hesaplanır, uzman onayı yoktur. Açık ve güvenli olduğu garanti değildir. Köprü, tünel ve alt geçitlerden geçirilmez.</p>
         <h2>Oraya gidilemezse</h2>
         <p id="planSpare"></p>
-        <p class="small">Başka bir alanın yolunu görmek için haritadaki yeşil tabelasına dokun.</p>
-        <p id="planScene" class="small" hidden>Simülasyon sekmesinde bıraktığın enkaz ve kapattığın alanlar bu yolu da etkiliyor.</p>
+        <ul id="planSpareWhy" class="why"></ul>
+        <p class="small">Başka bir alanın yolunu görmek için haritadaki tabelasına dokun. Üzerinde “?” olan alanların yeri ya da bugünkü durumu doğrulanmadı, bu yüzden önerilmez.</p>
       </section>
     </div>
     <section>
@@ -119,7 +141,6 @@
       <label class="field">Yakının adı<input id="kinName" maxlength="40" autocomplete="off"></label>
       <label class="field">Telefonu<input id="kinPhone" type="tel" maxlength="20" autocomplete="off"></label>
       <div class="row"><button id="fine">İyiyim mesajı yaz</button><button id="print">Planı yazdır</button></div>
-      <p id="stored" class="small" hidden>Evinin yeri ve yakınının telefonu yalnızca bu cihazda saklanır. Mesajı da sen gönderirsin, program kendiliğinden bir şey göndermez. <button id="forget" class="link">Hepsini sil</button></p>
     </section>
     <section>
       <p class="small">Süreler hasarsız yollara göre yaklaşıktır. Yolu bugünden ailenle bir kez yürü ve <a href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi" target="_blank" rel="noopener">resmî alanını e-Devlet’ten doğrula</a>.</p>
@@ -130,22 +151,33 @@
   <div id="p-guide" role="tabpanel" aria-labelledby="t-guide" hidden>
     <header>
       <p class="big">Acil durumda 112</p>
-      <a id="call" href="tel:112">112’yi ara</a>
+      <p class="fine">Program 112’ye kendiliğinden haber vermez. Arama açılmazsa telefonunun tuşlarından 112’yi çevir.</p>
     </header>
     <section>
-      <h2>Sarsıntı sürerken</h2>
+      <p class="warn">Resmî açıklamalar ve görevlilerin söyledikleri buradaki yazılardan önce gelir.</p>
+      <h2>Sarsıntı sürerken bina içinde</h2>
       <ol>
-        <li>Çök, başını ve enseni koru, sağlam bir yere tutun. Sarsıntı durana kadar yerinde kal.</li>
+        <li>Olduğun yerde çök, başını ve enseni koru, sağlam bir yere tutun. Sarsıntı durana kadar yerinde kal.</li>
         <li>Camdan, dolaptan ve devrilebilecek eşyadan uzak dur.</li>
-        <li>Merdivene, balkona ve asansöre koşma.</li>
-        <li>Dışarıdaysan binalardan, duvarlardan ve elektrik direklerinden uzaklaş.</li>
+        <li>Çıkışa, merdivene, balkona ve asansöre koşma.</li>
+        <li>Yataktaysan ve üstüne ağır eşya devrilmeyecekse orada kal, başını yastıkla koru.</li>
+        <li>Tekerlekli sandalyedeysen tekerleri kilitle, başını ve enseni koru.</li>
+      </ol>
+      <h2>Sarsıntı sürerken dışarıda</h2>
+      <ol>
+        <li>Binalardan, duvarlardan, ağaçlardan, direklerden ve elektrik tellerinden uzaklaş; çömel, başını koru.</li>
+        <li>Araçtaysan yolu kapatmadan sağa çek, dur, içinde bekle. Köprüde, tel ya da ağaç altındaysan aracı anahtarı üstünde bırak, açık yere git.</li>
+        <li>Tüneldeysen ve çıkış yakın değilse aracın yanına yat, başını ve enseni koru.</li>
+        <li>Metroda ya da trendeysen tutun, inme; görevlinin söylediğini yap.</li>
       </ol>
       <h2>Sarsıntı durunca</h2>
       <ol>
         <li>Önce kendini, sonra yanındakileri kontrol et.</li>
-        <li>Gazı, suyu ve elektriği kapat. Gaz kokusu varsa vanayı kapat, kapıyı pencereyi aç ve hemen çık; hiçbir elektrik düğmesine dokunma, ateş yakma.</li>
-        <li>Ayakkabını giy, çantanı al, merdivenden in. Asansöre binme.</li>
-        <li>Binalardan uzak durarak toplanma alanına yürü. Yollar ambulans ve itfaiyeye kalsın diye araca binme.</li>
+        <li>Gaz kokusu varsa hiçbir elektrik düğmesine ve sigortaya dokunma, ateş yakma. Vanayı kapat, kapıyı pencereyi aç, hemen çık.</li>
+        <li>Gaz kokusu yoksa gaz vanasını, suyu ve elektriği kapat.</li>
+        <li>Ayakkabını giy, çantanı al. Merdiven sağlam görünüyorsa in; asansöre binme.</li>
+        <li>Merdiven çökmüşse ya da çıkış kapalıysa zorlama, 112’yi ara, sesini duyur.</li>
+        <li>Binalardan uzak durarak toplanma alanına yürü. Köprüden, tünelden, alt geçitten geçme. Yollar ambulans ve itfaiyeye kalsın diye araca binme.</li>
         <li>Telefonu yalnızca acil durum için kullan, ailene mesaj yaz.</li>
         <li>Artçı sarsıntı olabilir. Hasarlı binaya girme.</li>
       </ol>
@@ -154,7 +186,8 @@
       <h2>Enkaz altında kalırsan</h2>
       <p>Gücünü koru, tozdan ağzını ve burnunu kapat. Sürekli bağırmak yerine düdük çal ya da boruya, duvara aralıklarla vur. Ateş yakma.</p>
       <div class="row"><button id="whistle"></button></div>
-      <p class="small">Telefon üç kısa düdük sesi çalar, sonra dinleyebilmen için susar. Sesini sonuna kadar aç, sessiz modu kapat, kulağından uzak tut. Pilin 112 için kalsın diye bir dakikada kendiliğinden durur.</p>
+      <p id="whistleNote" role="status"></p>
+      <p class="small">Telefon üç kısa düdük sesi çalar, sonra dinleyebilmen için susar. Sesini sonuna kadar aç, sessiz modu kapat, kulağından uzak tut; sesi duymuyorsan boruya ya da duvara vur. Pilin 112 için kalsın diye bir dakikada kendiliğinden durur.</p>
     </section>
     <section>
       <h2>Bugünden yap</h2>
@@ -167,7 +200,7 @@
     </section>
     <section id="guideSource">
       <h2>Bu bilgiler nereden?</h2>
-      <p>Buradaki öneriler resmî kaynakların kısaltılmış hâlidir. Tamamını internet varken oku:</p>
+      <p id="guideDate">Buradaki öneriler resmî kaynakların kısaltılmış hâlidir, bir uzman tarafından onaylanmadı. Tamamını internet varken oku:</p>
       <ul class="links">
         <li><a href="https://www.afad.gov.tr/deprem-aninda-neler-yapmalisiniz" target="_blank" rel="noopener">AFAD: deprem anında yapılacaklar</a></li>
         <li><a href="https://www.afad.gov.tr/deprem-oncesi-ani-ve-sonrasi-onlemini-al-guvende-kal" target="_blank" rel="noopener">AFAD: deprem öncesi, anı ve sonrası</a></li>

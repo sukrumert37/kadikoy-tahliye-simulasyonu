@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import list from '../src/data/bolgeler.json';
 import official from '../tools/resmi_alanlar.json';
-import { buildGraph } from '../src/sim/graph';
-import { advise, planRoute, unsafe, WALKERS } from '../src/sim/plan';
+import { buildGraph, nearestEdge, NO_WHEELS, PASSAGE, STEPS } from '../src/sim/graph';
+import { advise, APART, doubtful, OFF_ROAD, planRoute, unsafe, WALKERS } from '../src/sim/plan';
 import { insidePolygon, rng } from '../src/sim/random';
 import { bestRegion, betterRegion, margin, quarterAt, type Quarter, type Region } from '../src/sim/region';
 import { inLow } from '../src/sim/terrain';
@@ -43,7 +43,7 @@ describe('bölgeler', () => {
       expect(best, `${lat},${lon}`).not.toBeNull();
       if (margin(best!, lat, lon) < 350) tight++;
     }
-    expect(tight / tried).toBeLessThan(0.03); // yalnızca ilçenin uçları
+    expect(tight / tried).toBeLessThan(0.06); // yalnızca ilçenin uçları ve kıyısı
   });
 
   it('21 mahalle vardır; hepsinin ortası kendi sınırındadır', () => {
@@ -56,14 +56,14 @@ describe('bölgeler', () => {
     const twin = new Set([129, 130]); // listede başka mahallede bir daha yazılan yerler bir kez gösterilir
     const missing = official.alanlar.filter((a) => !shown.has(a.no));
     for (const a of missing) {
-      const same = official.alanlar.find((b) => b.no !== a.no && shown.has(b.no) && JSON.stringify(b.sinir) === JSON.stringify(a.sinir));
+      const same = official.alanlar.find((b) => b.no !== a.no && shown.has(b.no) && (b.ad === a.ad || JSON.stringify(b.sinir) === JSON.stringify(a.sinir)));
       expect(same || twin.has(a.no), `${a.no} ${a.ad}`).toBeTruthy();
     }
   });
 });
 
 describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası', (id, region, map) => {
-  const graph = buildGraph(map), listed = new Map(official.alanlar.map((a) => [a.no, a as { ad: string; uyari?: string }]));
+  const graph = buildGraph(map), listed = new Map(official.alanlar.map((a) => [a.no, a as { ad: string; uyari?: string; dayanak: string }]));
   const [x0, y0, x1, y1] = map.meta.bounds.map((v) => v / 10);
 
   it('çerçevesi bölge tanımıyla aynıdır, (0,0) ortasıdır', () => {
@@ -91,7 +91,7 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
     expect(new Set(map.areas.map((a) => a.no)).size).toBe(map.areas.length);
     const home = map.buildings.reduce((a, b) => (Math.hypot(b[3][0], b[3][1]) < Math.hypot(a[3][0], a[3][1]) ? b : a))[3];
     map.areas.forEach((a, i) => {
-      expect([a.name, a.note]).toEqual([listed.get(a.no)!.ad, listed.get(a.no)!.uyari]);
+      expect([a.name, a.note, !!a.guess]).toEqual([listed.get(a.no)!.ad, listed.get(a.no)!.uyari, listed.get(a.no)!.dayanak !== 'ad']);
       expect(insidePolygon(a.polys[0], a.c[0], a.c[1])).toBe(true);
       expect(a.m2, a.name).toBeGreaterThan(80);
       expect(a.src.length).toBeGreaterThan(0);
@@ -100,19 +100,54 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
     });
   });
 
-  it('rastgele evlerden öneri: ulaşılır, güvenli alan varken alçak alan önermez, süresi yola uyar', () => {
-    const r = rng(11);
-    let tried = 0;
-    for (let k = 0; k < 60; k++) {
-      const p = map.buildings[Math.floor(r() * map.buildings.length)][3], a = advise(map, graph, p[0] / 10, p[1] / 10, adult, new Map(), () => true);
-      if (!a.best || !a.nearest || !a.direct) continue;
+  it('aynı yer iki ayrı alan sayılmaz', () => {
+    map.areas.forEach((a, i) => map.areas.forEach((b, j) => {
+      if (j <= i) return;
+      expect(insidePolygon(b.polys[0], a.c[0], a.c[1]) && insidePolygon(a.polys[0], b.c[0], b.c[1]), `${a.name} ${a.no} ile ${b.no}`).toBe(false);
+    }));
+  });
+
+  it('evlerden öneri güvenlik kurallarına uyar: önerilen, yedek ve "önüm kapalı" yollarında', () => {
+    const r = rng(11), all = () => true;
+    let tried = 0, none = 0;
+    const homes = map.buildings.filter((b) => b[2] && map.district.some((d) => insidePolygon(d, b[3][0], b[3][1]))); // komşu ilçelerin alanları haritada yok
+    for (let k = 0; k < 90; k++) {
+      const p = homes[Math.floor(r() * homes.length)][3], [x, y] = [p[0] / 10, p[1] / 10], who = WALKERS[k % 3];
+      const a = advise(map, graph, x, y, who, new Map(), all);
+      if (!a.best) { // yol verilmiyorsa nedeni söylenir
+        expect(a.why).not.toBe('');
+        expect(a.spare).toBeNull();
+        if (a.why === 'far') expect(nearestEdge(graph, x, y, (e) => who.stairs || (e.cls !== STEPS && !(e.mark & NO_WHEELS))).dist).toBeGreaterThan(OFF_ROAD);
+        none++;
+        continue;
+      }
       tried++;
-      expect(unsafe(map.areas[a.best.area])).toBe(false);
-      expect(map.areas[a.best.area].kind).not.toBe('otopark');
-      expect(a.nearest.seconds).toBeLessThanOrEqual(a.best.seconds + 1e-6);
-      expect(a.best.seconds).toBeGreaterThanOrEqual(a.best.meters / adult.speed - 1e-6);
-      expect(a.best.pts.every(Number.isFinite)).toBe(true);
+      const second = a.best.way[Math.min(1, a.best.way.length - 1)][0];
+      const round = advise(map, graph, x, y, who, new Map([[second, [[0, graph.edges[second].len]]]]), all);
+      for (const plan of [a.best, a.spare, round.best, round.spare]) {
+        if (!plan) continue;
+        const area = map.areas[plan.area];
+        expect(doubtful(area), area.name).toBe(false);
+        expect(plan.passage).toBe(0);
+        if (!plan.leaving) for (const [e] of plan.way) expect(graph.edges[e].mark & PASSAGE).toBe(0);
+        if (!who.stairs) for (const [e] of plan.way) expect(graph.edges[e].cls === STEPS || !!(graph.edges[e].mark & NO_WHEELS)).toBe(false);
+        expect(plan.pts.every(Number.isFinite)).toBe(true);
+        expect(Math.hypot(plan.pts[2] - x, plan.pts[3] - y)).toBeLessThanOrEqual(OFF_ROAD);
+        expect(plan.seconds).toBeGreaterThanOrEqual(plan.meters / who.speed - 1e-6);
+      }
+      expect(unsafe(map.areas[a.best.area]), 'yüksekte alan varken alçaktaki önerilmez').toBe(false);
+      if (a.spare) {
+        const [p1, p2] = [map.areas[a.best.area].c, map.areas[a.spare.area].c];
+        expect(Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / 10).toBeGreaterThanOrEqual(APART);
+      }
     }
-    expect(tried).toBeGreaterThan(54);
+    expect(none).toBeLessThan(9);
+    expect(tried).toBeGreaterThan(80);
+  });
+
+  it('yolu uzak ya da haritada yolu olmayan yerden yol çizmez', () => {
+    const lost = [[x0 - 400, y0 - 400], [x1 + 400, y1 + 400], [x0 - 60, y0 + 100]].filter(([x, y]) => nearestEdge(graph, x, y).dist > OFF_ROAD);
+    expect(lost.length).toBeGreaterThan(0);
+    for (const [x, y] of lost) expect(advise(map, graph, x, y, adult, new Map(), () => true)).toMatchObject({ best: null, spare: null, why: 'far' });
   });
 });

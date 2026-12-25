@@ -25,6 +25,20 @@ export function insidePolygon(p: ArrayLike<number>, x: number, y: number): boole
   return c;
 }
 
+/** Noktanın çizgiye en kısa uzaklığı; `closed` ise son nokta ilkine bağlanır. */
+export function toLine(p: ArrayLike<number>, x: number, y: number, closed = false): number {
+  let least = Infinity;
+  for (let i = closed ? 0 : 2, j = closed ? p.length - 2 : 0; i < p.length; j = i, i += 2) {
+    const dx = p[i] - p[j], dy = p[i + 1] - p[j + 1], L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.min(1, Math.max(0, ((x - p[j]) * dx + (y - p[j + 1]) * dy) / L2)) : 0;
+    least = Math.min(least, Math.hypot(x - p[j] - t * dx, y - p[j + 1] - t * dy));
+  }
+  return least;
+}
+
+/** Noktanın çokgene uzaklığı; içindeyse 0. */
+export const distanceTo = (p: ArrayLike<number>, x: number, y: number): number => (insidePolygon(p, x, y) ? 0 : toLine(p, x, y, true));
+
 /** Çokgenin içinde rastgele nokta; bulunamazsa verilen yedek nokta. */
 export function pointInside(p: ArrayLike<number>, r: () => number, fallback: number[]): [number, number] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

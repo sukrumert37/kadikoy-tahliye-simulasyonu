@@ -33,6 +33,8 @@ for k in ("primary", "secondary", "tertiary"):
 
 NOT_HOUSING = {"mosque", "church", "school", "industrial", "roof", "construction", "garage", "garages",
                "train_station", "kiosk", "service", "stadium", "grandstand", "university", "hangar"}
+CLOSED_GATE = {"no", "private", "customers", "permit", "residents"}  # bu izinlerle işaretli kapıdan geçilmez
+GATES = {"gate", "turnstile", "swing_gate", "wicket_gate", "sliding_gate", "full-height_turnstile"}
 LOW = 10  # m: bundan alçak yerler tsunamide su altında kalabilecek kadar alçak sayılır
 REACH = 0.72  # yıkılan binanın enkazı sokağa yüksekliğinin bu kadarı yayılır (Elbistan 2023, doi.org/10.3390/su17031254)
 FOOD = {"restaurant", "cafe", "bar", "pub", "fast_food", "pharmacy", "bank", "ice_cream"}
@@ -56,6 +58,17 @@ SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, HOSPITAL), ("Florence Nig
             ("Kadıköy İtfaiyesi", 40.99143, 29.03364, FIRE), ("Erenköy İtfaiyesi", 40.97646, 29.06848, FIRE)]
 FLAT, TILED, DOME = 0, 1, 2  # çatı türü
 WINDOWS, BLIND, HIDDEN, SHOP = "0123"  # duvar türü
+
+def yes(t, k): return t.get(k) not in (None, "no")
+def passage(t):
+    """Depremde kapanması ya da çökmesi en olası geçişler: köprü, tünel, bina altı, üstü kapalı yol, yer altı."""
+    layer = t.get("layer", "0")
+    return yes(t, "bridge") or yes(t, "tunnel") or yes(t, "covered") or yes(t, "indoor") or t.get("location") == "underground" \
+        or t.get("level", "0") != "0" or layer.lstrip("-").isdigit() and int(layer) != 0
+def closed_gate(t):
+    """Haritada kilitli ya da izinli diye işaretlenmiş kapı."""
+    if t.get("barrier") not in GATES | {"lift_gate", "wall", "fence"} or t.get("foot") in ("yes", "designated", "permissive") and t.get("locked") != "yes": return False
+    return t.get("locked") == "yes" or t.get("access") in CLOSED_GATE and t["barrier"] in GATES or t.get("foot") in CLOSED_GATE
 
 def dm(pts): return [round(v * 10) for p in pts for v in p[:2]]
 
@@ -95,30 +108,62 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         return name_ix[s]
 
     # --- yürüme ağı ---
-    runs, use = [], collections.Counter()
+    runs, use, shut = [], collections.Counter(), 0
     for nd, t in ways.values():
         c = CLASSES.get(t.get("highway"))
         walk = t.get("foot") in ("yes", "designated", "permissive")  # yaya izni genel yasaktan önce gelir
         if not c or t.get("foot") == "no" or (not walk and t.get("access") in ("no", "private")): continue
         run = []
         for i in [x for x in nd if x in P] + [None]:
-            if i is not None and inside(P[i]): run.append(i); continue
+            stop = i is not None and closed_gate(ntags.get(i, {}))
+            shut += stop
+            if i is not None and inside(P[i]) and not stop: run.append(i); continue
             if len(run) > 1:
-                runs.append((run, c, t.get("name")))
+                runs.append((run, c, t))
                 use.update(run); use[run[0]] += 1; use[run[-1]] += 1
             run = []
+
+    # Yolun üstünden geçen köprü ve viyadükler: altından geçmek de köprüden geçmek kadar risklidir. Yolun yalnızca alttan
+    # geçen kısmı işaretlensin diye sokak orada bölünür.
+    over = []
+    for nd, t in ways.values():
+        if not yes(t, "bridge") or not ("highway" in t or "railway" in t): continue
+        q = [P[i] for i in nd if i in P]
+        wide = "railway" in t or t.get("highway") in ("motorway", "trunk", "motorway_link", "trunk_link", "primary", "secondary")
+        if len(q) > 1: over.append((LineString(q).buffer(9 if wide else 4, cap_style="flat"), set(nd)))
+    over_tree, under, fresh = STRtree([g for g, _ in over]), set(), 0
+    for n, (run, c, t) in enumerate(runs):
+        line = LineString([P[i] for i in run])
+        near = [over[j][0] for j in map(int, over_tree.query(line)) if not over[j][1].intersection(run) and line.intersection(over[j][0]).length > 1]
+        if not near or passage(t): continue
+        cover, new = unary_union(near), run[:1]
+        for i, j in zip(run, run[1:]):
+            (ax, ay), (bx, by) = P[i], P[j]
+            hit = LineString([(ax, ay), (bx, by)]).intersection(cover) if P[i] != P[j] else Point(ax, ay)
+            L = math.hypot(bx - ax, by - ay) or 1
+            cuts = sorted({round(math.hypot(x - ax, y - ay), 1) for g in getattr(hit, "geoms", [hit]) if g.geom_type == "LineString" for x, y in g.coords})
+            for d in cuts:
+                if d < .5 or d > L - .5: use[i if d < .5 else j] = max(use[i if d < .5 else j], 2); continue
+                fresh += 1; i2 = f"~{fresh}"; P[i2] = (ax + (bx - ax) * d / L, ay + (by - ay) * d / L); use[i2] = 2; new.append(i2)
+            new.append(j)
+        runs[n] = (new, c, t); under.add(n)
+
     raw = []
-    for run, c, name in runs:
+    for n, (run, c, t) in enumerate(runs):
+        if n in under:
+            near = [over[j][0] for j in map(int, over_tree.query(LineString([P[i] for i in run]))) if not over[j][1].intersection(run)]
+            below = lambda seg: LineString([P[i] for i in seg]).intersection(unary_union(near)).length > 1
+        else: below = lambda seg: False
         a = 0
         for k in range(1, len(run)):
             if use[run[k]] > 1 or k == len(run) - 1:
                 seg = run[a:k + 1]; a = k
                 if seg[0] == seg[-1]:
                     m = len(seg) // 2
-                    raw += [(seg[:m + 1], c, name), (seg[m:], c, name)]
-                else: raw.append((seg, c, name))
+                    raw += [(half, c, t, below(half)) for half in (seg[:m + 1], seg[m:])]
+                else: raw.append((seg, c, t, below(seg)))
     adj = collections.defaultdict(set)
-    for seg, _, _ in raw: adj[seg[0]].add(seg[-1]); adj[seg[-1]].add(seg[0])
+    for seg, *_ in raw: adj[seg[0]].add(seg[-1]); adj[seg[-1]].add(seg[0])
     seen, best = set(), set()
     for s in adj:
         if s in seen: continue
@@ -129,8 +174,9 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         seen |= comp
         if len(comp) > len(best): best = comp
     ids = {n: k for k, n in enumerate(sorted(best))}
-    edges, kept, lost = [], 0, 0
-    for seg, (cls, width), name in raw:
+    edges, marks, kept, lost = [], [], 0, 0
+    for seg, (cls, width), t, below in raw:
+        name = t.get("name")
         line = LineString([P[i] for i in seg])
         if line.length < 0.05: line_ok = False
         else: line_ok = True
@@ -138,6 +184,8 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         kept += line.length
         pts = list(line.simplify(0.4).coords) if line_ok else [P[seg[0]], P[seg[-1]]]
         edges.append([ids[seg[0]], ids[seg[-1]], cls, round(width * 10), nm(name), dm(pts)])
+        marks.append((1 if passage(t) or below else 0) | (2 if t.get("wheelchair") == "no" else 0)
+                     | (4 if any(ntags.get(i, {}).get("barrier") in GATES for i in seg) else 0))
 
     # --- kıyı: kara çizginin solunda ---
     coast = linemerge([LineString([P[i] for i in nd if i in P]) for nd, t in ways.values()
@@ -202,6 +250,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     for g, t, lv, _ in found:
         try: h = float(t.get("height", "").replace("m", ""))
         except ValueError: h = 0
+        if h < 2.5 or h > 250: h = 0  # yanlış yazılmış yükseklik
         heights.append(30 if t["building"] == "stadium" else h or levels(g, t, lv) * 3.1 + (4 if t["building"] in ("mosque", "church") else 0.6))
 
     def wall_kinds(i):
@@ -246,11 +295,12 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     aout, away, placed = [], [], []
     for a in official["alanlar"]:
         g = unary_union([Polygon([xy(p) for p in rings[0]], [[xy(p) for p in r] for r in rings[1:]]).buffer(0) for rings in a["sinir"]])
-        if any(g.equals(q) for q in placed): continue  # listede iki mahallede birden yazılan yer
+        # Listede iki mahallede ayrı numarayla yazılan aynı yer bir kez alınır: yoksa yedek diye aynı okul gösterilirdi.
+        if any(g.intersection(q).area > .5 * min(g.area, q.area) for q in placed): continue
         placed.append(g)
         part = g.intersection(frame)
         if part.area < .6 * g.area and part.area < 5000:
-            if g.distance(frame) < 1500: away.append([a["ad"], *dm([g.centroid.coords[0]])])
+            if g.distance(frame) < 1500 and a["dayanak"] == "ad" and "uyari" not in a: away.append([a["ad"], *dm([g.centroid.coords[0]])])
             continue
         near = part.buffer(12)
         src_nodes = [k for k, p in npos.items() if near.contains(p)] or [min(npos, key=lambda k: npos[k].distance(part))]
@@ -258,7 +308,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         built = unary_union([shapes[j] for j in tree.query(part)]).intersection(part).area
         aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),
                      "coastal": g.distance(main_coast) < 50, "elev": ground.under(part), "low": low.intersection(part).area > .3 * part.area,
-                     **({"note": a["uyari"]} if "uyari" in a else {}),
+                     **({"note": a["uyari"]} if "uyari" in a else {}), **({"guess": 1} if a["dayanak"] == "eleme" else {}),
                      "c": dm([(c.x, c.y)]), "src": src_nodes, "polys": sorted(clipped(part, 0.5), key=lambda q: -Polygon([(q[k], q[k + 1]) for k in range(0, len(q), 2)]).area)})
         busy = sum(q.intersection(g).area for q in works)
         if busy > .1 * g.area: print("DİKKAT, şantiye:", a["ad"], round(busy / g.area, 2))
@@ -289,13 +339,13 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     evac = sorted(i for i in evac if size[root(edges[i][0])] > 150)
 
     # --- yolların enkaz riski: iki yandaki binaların enkazı yolun ortasını ne kadar aşar (0-100) ---
-    for e, line in zip(edges, road_lines):
+    for e, line, mark in zip(edges, road_lines, marks):
         n = max(1, round(line.length / 8)); total = 0
         for k in range(n):
             p = line.interpolate((k + .5) / n, normalized=True)
             hits = sorted((max(0, 1 - shapes[j].distance(p) / (REACH * heights[j])) for j in map(int, tree.query(p.buffer(30))) if heights[j] > 5), reverse=True)
             total += sum(hits[:2]) / 2
-        e.append(round(100 * total / n))
+        e += [round(100 * total / n), mark]
     places = []
     for i, t in ntags.items():
         if t.get("place") in ("suburb", "neighbourhood", "quarter") and "name" in t and inside(P[i]):
@@ -357,6 +407,8 @@ def main(region, src, photo, dem, roads_map, out, sharp):
             "areas": aout, "outside": away, "district": clipped(district, 2), "border": border_lines, "evac": evac, "places": places,
             "trees": dm(trees), "rails": rails, "crossings": crossings}
     json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    long = lambda bit: sum(l.length for l, k in zip(road_lines, marks) if k & bit) / 1000
+    print(f"köprü, tünel ya da alt geçit {long(1):.1f} km, tekerlekli sandalyeye uygun değil {long(2):.1f} km, kapılı {sum(k & 4 > 0 for k in marks)} parça, kapalı kapı {shut}")
     print(f"düğüm {len(ids)}, yol parçası {len(edges)}, ağ {kept/1000:.1f} km, bağlantısız atılan {lost/1000:.1f} km")
     print(f"bina {len(blds)}, kat etiketli {tagged}, konut sayılan {sum(b[2] for b in blds)}")
     print(f"alan {len(aout)}, dışarıda yakın {len(away)}, tahliye yolu {sum(road_lines[i].length for i in evac) / 1000:.1f} km ({len(evac)} parça)")

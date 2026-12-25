@@ -3,10 +3,15 @@ import { start, type Running, type Saved } from './app';
 import { files, loadRegion, QUARTERS, REGIONS } from './regions';
 import { bestRegion, type Region } from './sim/region';
 import { memory } from './ui/memory';
+import { emergency } from './ui/now';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Sayfanın hiç dokunulmamış hâli: bölge değişince arayüz bundan yeniden kurulur. */
 const blank = ['map', 'panel'].map((id) => $(id).cloneNode(true) as HTMLElement);
+
+// Önce acil durum düğmeleri: harita kurulmadan da, hiç kurulmasa da çalışırlar.
+let wanted = false;
+const now = emergency(() => { if (running) running.setOff(); else wanted = true; });
 
 let open: Region = REGIONS[0], running: Running | null = null, turn = 0;
 /** İndirilemeyen bölge ve denendiği an: her konumda yeniden denenmesin. */
@@ -31,6 +36,8 @@ async function travel(to: Region, change: Saved): Promise<boolean> {
     open = to;
     failed = null;
     running = start(map, photo, saved, { region: to, regions: REGIONS, quarters: QUARTERS, travel });
+    now.dates(map.meta.date.split('-').reverse().join('.'), map.meta.official);
+    if (wanted) { wanted = false; running.setOff(); }
     return true;
   } catch (err) {
     console.warn('Bölge açılamadı', to.id, err);
@@ -69,7 +76,7 @@ async function keepOffline(): Promise<void> {
 // Bir web adresinden açıldıysa sonraki açılışlar internetsiz de çalışsın (public/sw.js).
 // Tek dosya olarak bilgisayardan açıldığında ya da başka bir sayfaya gömülüyken gerek yok.
 if (import.meta.env.PROD && location.protocol.startsWith('http') && window === window.top && 'serviceWorker' in navigator) {
-  document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png">');
+  document.head.insertAdjacentHTML('beforeend', '<meta http-equiv="Content-Security-Policy" content="default-src \'self\' data: blob: \'unsafe-inline\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png">');
   navigator.serviceWorker.register('./sw.js').catch(() => { /* çevrimdışı kopya olmadan da çalışır */ });
   const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   if (!saving) setTimeout(() => { keepOffline().catch(() => { /* bir sonraki açılışta sürer */ }); }, 6000);

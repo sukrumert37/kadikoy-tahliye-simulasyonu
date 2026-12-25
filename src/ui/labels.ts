@@ -1,4 +1,5 @@
 import type { MapView } from '../render/view';
+import { doubtful } from '../sim/plan';
 import type { MapData } from '../sim/types';
 import { PERSON } from './crowd';
 
@@ -16,7 +17,8 @@ export class Labels {
   constructor(host: HTMLElement, private readonly map: MapData, pick: (area: number) => void) {
     this.signs = map.areas.map((a, i) => {
       const el = document.createElement('button');
-      el.className = 'sign';
+      // Yeri ya da durumu doğrulanmamış alan yeşil "güvenli yer" tabelası gibi görünmez.
+      el.className = doubtful(a) ? 'sign unsure' : 'sign';
       const num = document.createElement('b'), name = document.createElement('span');
       name.textContent = a.name;
       el.insertAdjacentHTML('afterbegin', PERSON);
@@ -49,7 +51,7 @@ export class Labels {
       s.el.classList.toggle('off', off);
       if (s.el.classList.contains('chosen') !== (i === chosen)) { s.el.classList.toggle('chosen', i === chosen); s.w = 0; }
       const name = this.map.areas[i].name;
-      const spoken = !counts ? `${name}: yolu göster` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`;
+      const spoken = !counts ? `${name}: yolu göster${doubtful(this.map.areas[i]) ? ', yeri ya da durumu doğrulanmadı' : ''}` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`;
       if (this.spoken[i] !== spoken) s.el.setAttribute('aria-label', this.spoken[i] = spoken);
     });
   }

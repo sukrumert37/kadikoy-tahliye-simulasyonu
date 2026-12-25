@@ -4,8 +4,9 @@ export interface MapData {
   meta: { region: string; place: string; date: string; official: string; bounds: number[]; origin: number[]; perDegree: number[]; buildings: number; buildingsWithLevels: number };
   names: string[];
   nodes: number[];
-  /** [başlangıç düğümü, bitiş düğümü, sınıf 0-7, genişlik, ad indeksi, noktalar, yandaki binaların enkaz riski 0-100] */
-  edges: [number, number, number, number, number, number[], number][];
+  /** [başlangıç düğümü, bitiş düğümü, sınıf 0-7, genişlik, ad indeksi, noktalar, yandaki binaların enkaz riski 0-100,
+   *  işaretler: 1 köprü, tünel ya da alt geçit; 2 tekerlekli sandalyeye uygun değil; 4 kapıdan geçiyor] */
+  edges: [number, number, number, number, number, number[], number, number][];
   /** [yükseklik, kat × 10, konut mu, dış çizgi, avlular, çatı (0 düz, 1 kiremit, 2 cami), uydudaki çatı rengi, duvar türleri] */
   buildings: [number, number, number, number[], number[][], number, number, string][];
   land: number[][];
@@ -47,6 +48,8 @@ export interface AreaData {
   low: boolean;
   /** Gitmeden bilinmesi gereken: şantiye, yapılaşma, kapalı bina… */
   note?: string;
+  /** Yeri adıyla değil, eleme yoluyla bulundu: kesin değil */
+  guess?: number;
   c: number[];
   /** Alana giriş sayılan yol düğümleri */
   src: number[];
