@@ -1,20 +1,23 @@
-# Kadıköy tahliye simülasyonu
+# Kadıköy tahliye
 
-Kadıköy merkezinin gerçek harita verisinden kurulmuş, tarayıcıda çalışan 3B maketi. Üç işi var:
+Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi. Tarayıcıda çalışır, internetsiz de açılır.
 
-- **Simülasyon:** 1.000 kişi binalardan çıkıp toplanma alanlarına yürür. Bir yola dokununca oraya
-  enkaz düşer, rotalar yeniden hesaplanır, tahliyenin ne kadar uzadığı görülür.
-- **Evimin planı:** Evine dokunan kişiye hem yakın hem güvenli toplanma alanını, nedenlerini, yolunu
-  ve yedeğini gösterir. Yola çıkınca konumu izler, "Önüm kapalı" denince başka yol bulur.
-- **Ne yapmalı:** AFAD kaynaklı kısa yönergeler, işaretlenebilen hazırlık listeleri ve enkaz altındaki
-  kişi için düdük.
+- **Acil durum:** "Yer sallanıyor" düğmesi çök, kapan, tutun yönergesini tam ekran gösterir. Sarsıntı sürerken yol
+  gösterilmez. "Sarsıntı durdu" denince kişiye nerede olduğu sorulur: dışarıdaysa yol açılır, içerideyse önce çıkış
+  adımları gelir, çıkamıyorsa 112 ve düdük.
+- **Evimin planı:** Evine dokunan kişiye resmî listeden yakın ve uygun bir toplanma alanını, neden orası olduğunu,
+  yolunu ve yedeğini gösterir. Plan yazdırılabilir ya da aileye gönderilebilir.
+- **Ne yapmalı:** Kısa yönergeler ve hazırlık listeleri.
+- **Dene ve öğren:** 1.000 hayalî kişi toplanma alanlarına yürür; yola enkaz bırakınca tahliyenin ne kadar uzadığı
+  görülür. Buradaki hiçbir şey gerçek plana karışmaz.
 
-> **Bu bir gösterimdir, resmî tahliye planı değildir.** Kendi toplanma alanını
-> [e-Devlet'ten](https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi) doğrula.
+> **Bu bir gösterimdir, resmî tahliye planı değildir ve hiçbir uzman ya da kurum tarafından onaylanmadı.** Görevlilerin
+> ve AFAD'ın söyledikleri her zaman önce gelir. Kendi toplanma alanını
+> [e-Devlet'ten](https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi) doğrula. Acil durumda 112'yi ara.
 
-![Masaüstünde simülasyon: on enkaz düşmüş, kişiler toplanma alanlarına yürüyor](docs/ekran.jpg)
+![Masaüstünde ev planı: evden toplanma alanına çizilen yol ve nedenleri](docs/ekran.jpg)
 
-![Telefonda: uydu görünümünde ev planı, yürürken yol gösterme, yürüme süresi haritası](docs/telefon.jpg)
+![Telefonda: çök kapan tutun yönergesi, nerede olduğunu soran ekran ve yürürken yol gösterme](docs/telefon.jpg)
 
 ## Çalıştırma
 
@@ -25,102 +28,114 @@ npm run dev
 
 | Komut | İş |
 |---|---|
-| `npm run build` | Her şeyi içinde olan tek dosya üretir: `dist/index.html`. Sunucu gerekmez |
-| `npm test` | Simülasyon, rota ve öneri testleri |
-| `npm run test:browser` | Dört ekran boyunda tarayıcı testi ve ağ kapalı testi. Önce derle; Playwright kurulu olmalı |
+| `npm run build` | Web sitesi: `dist/index.html` ve bölge dosyaları. Ayrıca her şeyi içinde olan tek dosya: `dist/kadikoy-tahliye.html` |
+| `npm test` | Simülasyon, rota, öneri ve harita verisi testleri |
+| `npm run test:browser` | Dört ekran boyu, ağ kapalı ve 17 güvenlik senaryosu. Önce derle; Playwright kurulu olmalı |
 
 ## İnternetsiz kullanım
 
-Harita, uydu resmi, kod ve yazı tipi `dist/index.html` içindedir (yaklaşık 3 MB) ve dosya hiçbir adrese
-bağlanmaz. Bilgisayara kopyalayıp açmak yeter. `dist/` klasörü bir web adresinde yayınlanırsa sayfa ilk
-açılışta kendini cihaza kaydeder; sonra internetsiz açılır ve telefonda ana ekrana eklenebilir.
+`dist/kadikoy-tahliye.html` (13,5 MB) yedi bölgenin haritasını, uydu resmini, kodu ve yazı tipini içerir. Bilgisayara ya
+da telefona kopyalayıp açmak yeter. `dist/` klasörü bir web adresinde yayınlanırsa sayfa ilk açılışta kendini cihaza
+kaydeder, sonra internetsiz açılır. İnternet yokken bunu ve haritanın tarihini ekranda söyler.
 
-Ev, yakının telefonu ve liste işaretleri yalnızca cihazda durur. Program kendiliğinden hiçbir yere veri
-ya da mesaj göndermez.
+Ev, yakının telefonu ve liste işaretleri yalnızca cihazda durur; "Hepsini sil" bunları siler. Program kendiliğinden
+hiçbir yere veri ya da mesaj göndermez, 112'ye haber vermez. "İyiyim" mesajı gönderilmeden önce gösterilir, konum
+ancak kişi kutuyu işaretlerse eklenir.
 
 ## Toplanma alanı nasıl öneriliyor
 
 Alanlar, Kadıköy Kaymakamlığının
-[18.10.2021 tarihli listesindendir](https://www.kadikoy.gov.tr/afad-toplanma-alanlari). Listede çoğunun adresi yok;
-yerleri ve sınırları Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.tr) tek tek
-eşleştirildi (`tools/alan_listesi.txt`). 153 alanın 151'inin yeri kesinleşti. Bugünkü durumu değişmiş olanlarda
-(şantiye, yapılaşma, kapalı otopark) arayüz uyarı gösterir.
+[18.10.2021 tarihli listesindendir](https://www.kadikoy.gov.tr/afad-toplanma-alanlari). **Bu listenin bugün geçerli olduğu
+doğrulanmadı;** AFAD'ın güncel kaydı herkese açık bir veri olarak bulunamadı. Listede çoğunun adresi yok. Yerleri
+Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.tr) eşleştirildi (`tools/alan_listesi.txt`):
 
-En yakın alan her zaman en uygun alan değildir. Öneri şunlara bakar:
+- Haritada 150 alan var. 137'sinin adı iki kaynakta da aynı.
+- 13'ünün adı haritada yok, yeri elemeyle tahmin edildi. 6'sının bugünkü durumu belirsiz (şantiye, yapılaşma,
+  kapalı otopark gibi). Bu 19 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
 
-| Ölçüt | Etkisi |
+Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve "Önüm kapalı" için aynıdır:
+
+| Kural | Ne yapar |
 |---|---|
-| Deniz kabarması | Kıyıdaki ve denizden 10 m'den az yüksekteki alan, ancak başka yer kalmadıysa önerilir |
-| Yolun darlığı | İki yandaki bina yıkılınca kapanabilecek sokak daha uzun sayılır |
-| Alçaktan geçen yol | Yarı kat daha uzun sayılır |
-| Alanın büyüklüğü | 1.000 m²'den küçükse 150 m uzakmış gibi sayılır |
-| Alanın bugünkü durumu | Şantiye ya da yapılaşma varsa 300 m uzakmış gibi sayılır |
+| Köprü, tünel, alt geçit | Yol bunlardan geçirilmez. Başka yol yoksa yol gösterilmez ve nedeni yazılır |
+| Yolu bilinmeyen yer | En yakın yol 50 m'den uzaksa yol gösterilmez |
+| Alçak bölge | Denizden 10 m'den az yüksekteki ve kıyıdaki alan, ancak başka yer yoksa önerilir. Yüksekteki kişi alçağa indirilmez; mecbursa uyarılır |
+| Dar sokak | İki yandaki bina yıkılınca kapanabilecek sokak daha uzun sayılır |
+| Kapı | Açık olduğu bilinmeyen kapı 150 m uzunmuş gibi sayılır ve yazılır |
+| Okul, cami gibi çevrili yer | 200 m uzakmış gibi sayılır, "kapısı kilitli olabilir" yazılır |
+| Küçük alan | 1.000 m²'den küçükse 300 m uzakmış gibi sayılır |
+| Yedek alan | Önerilenden en az 300 m uzakta olur, yolu mümkünse başka sokaktan geçer |
 | Yürüyen kişi | Yetişkin 1,3 m/sn, yaşlı ya da çocuklu 0,8 m/sn, tekerlekli sandalye 0,7 m/sn ve merdivensiz yol |
 
-Arayüz önerinin nedenlerini de yazar: daha yakın bir alan elendiyse hangisi olduğunu ve niye elendiğini söyler.
+Konum 100 m'den çok yanılabiliyorsa yol çizilmez. "Toplanma alanındasın" demek için en çok 30 m yanılan, üst üste iki
+konum gerekir; kişi uzaklaşırsa yol geri gelir.
+
+## Bilinen sınırlar
+
+- **Program hasarı göremez.** Yalnızca haritayı bilir; yolun açık ve güvenli olduğunu garanti etmez. Canlı deprem, hasar ya da
+  kapalı yol bilgisi yoktur.
+- Köprü, geçit, kapı ve merdivenler OpenStreetMap'te işaretlendiği kadar bilinir.
+- Alanların resmî kapasitesi bilinmiyor, bu yüzden yazılmaz. Büyüklükler harita sınırından hesaplanan yaklaşık değerlerdir.
+- "Alçak bölge" denizden 10 m'den az yüksek demektir, tsunami taşkın haritası değildir. Yükseklikler birkaç metre
+  yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
+- "Yardım yolları" katmanı, belediyenin haritasındaki bir resimden yaklaşık okunmuştur.
+- Komşu ilçelerin alanları yoktur. İlçe sınırındaki evler için dışarıda daha yakın bir alan olabilir.
+- Yönergeler AFAD'ın yayımladığı bilgilere göre özetlendi, uzman onayından geçmedi.
+- 1.000 kişi temsilîdir. Denemede kalabalıkta yavaşlama, yokuş ve alan kapasitesi hesaba katılmaz.
+- Kat bilgisi yaklaşık sekiz binadan birinde var; diğerleri komşu binalara bakılarak tahmin edilir.
+
+**Gerçek cihazda sınanmadı:** açık havada GPS, iPhone, SMS uygulamasının açılması, 112 araması, düdüğün ses düzeyi,
+ekran okuyucu ve pil tüketimi. Sınamalar masaüstü Chromium'da, taklit konumla yapıldı.
 
 ## Nasıl çalışıyor
 
 | Bölüm | İş |
 |---|---|
-| `tools/` | Harita, uydu ve yükseklik verisini indirip tek bir JSON'a ve resme çevirir (Python) |
-| `src/sim/` | Ekrandan bağımsız çekirdek: yol ağı, rota, simülasyon, öneri, yürüyüş |
+| `tools/` | Harita, uydu ve yükseklik verisini indirip bölge başına bir JSON'a ve resme çevirir (Python) |
+| `src/sim/` | Ekrandan bağımsız çekirdek: yol ağı, rota, simülasyon, öneri, bölge seçimi |
 | `src/render/` | three.js ile 3B maket; WebGL 2 olmayan telefonlar için 2B harita |
-| `src/ui/`, `src/main.ts` | Arayüz |
+| `src/ui/`, `src/main.ts`, `src/app.ts` | Arayüz. `src/ui/now.ts` acil durum ekranıdır, harita kurulmadan da çalışır |
+| `tests/` | Birim testleri, tarayıcı testi, ağ kapalı testi ve `guvenlik.mjs` güvenlik senaryoları |
 
+- **İlçe yedi bölgeye ayrılır.** Tek harita eski telefonlara ağır gelir. Bölgeler üst üste biner; yürüyen kişi kenara
+  yaklaşınca yanındaki bölge kendiliğinden açılır ve yol sürer.
 - **Rota kişi başına hesaplanmaz.** Bütün toplanma alanlarından aynı anda başlayan tek bir Dijkstra, her
   kavşak için en yakın alanı ve sıradaki adımı verir. Maliyet kişi sayısından bağımsızdır.
 - **Enkaz bir yolu değil bir daireyi kapatır.** Yoksa caddeyi kapatınca herkes haritada ayrı çizilmiş
   kaldırımdan geçerdi.
 - **Tahmin ile gerçekleşen aynıdır.** Kapanmalar değişmedikçe varış anları doğrudan hesaplanır. Testler, adım
   adım yürütülen simülasyonun bu anları gerçek haritada aynen verdiğini doğrular.
-- **Karşılaştırma aynı insanlarla yapılır.** Rastgelelik tohumludur, fark yalnızca senaryodan gelir.
-- **Gerçek yürüyüş simülasyona karışmaz.** Simülasyonda bırakılan hayalî enkaz, yola çıkan kişinin rotasını
-  etkilemez.
 - **Eski telefonlar düşünülür.** Kod 2018 düzeyine çevrilir; ekran kartı 3B'yi kaldıramazsa harita 2B'ye geçer.
 
-Dört kat yavaşlatılmış işlemcide 3B görünüm yaklaşık 3,2 saniyede, 2B görünüm 2,1 saniyede açılıyor; enkaz
-bırakınca yeni sonuç yaklaşık 30 milisaniyede hesaplanıyor.
+Dört kat yavaşlatılmış işlemcide 3B görünüm yaklaşık 3,3 saniyede, 2B görünüm 1,6 saniyede açılıyor.
 
 ## Veri
 
 | Veri | Kaynak | Kullanım |
 |---|---|---|
-| 4.687 yol parçası (194 km), 8.717 bina, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 24.12.2026 | Harita ve yürüme ağı |
+| Yollar, binalar, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 25.12.2026 | Harita ve yürüme ağı |
 | Toplanma alanları | [Kadıköy Kaymakamlığı](https://www.kadikoy.gov.tr/afad-toplanma-alanlari), 18.10.2021 | `tools/resmi_alanlar.json` |
 | Alanların yeri ve sınırı, parklar | [Kadıköy Belediyesi Açık Veri](https://acikveri.kadikoy.bel.tr), CC BY 3.0 ve 4.0 | `tools/official_areas.py` |
-| Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026, 37 karenin ortancası | Uydu görünümü, çatı renkleri |
+| Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026 | Uydu görünümü, çatı renkleri |
 | Zemin yüksekliği | Copernicus DEM GLO-30 | Alçak bölge |
 | Yönergeler | [AFAD: deprem anında](https://www.afad.gov.tr/deprem-aninda-neler-yapmalisiniz), [öncesi ve sonrası](https://www.afad.gov.tr/deprem-oncesi-ani-ve-sonrasi-onlemini-al-guvende-kal) | "Ne yapmalı" sekmesi |
 
-Yenilemek için:
+Bir bölgeyi yenilemek için (`merkez` yerine `tools/regions.py` içindeki bölge adları):
 
 ```bash
 pip install numpy pillow rasterio requests scipy shapely
 python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.1150 veri 5
 python3 tools/official_areas.py veri/dagilim.jpg veri/parklar.json veri/osm.pkl
+python3 tools/regions.py veri/osm.pkl src/data/bolgeler.json
 python3 tools/build_satellite.py merkez veri/merkez.png
 curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
 python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
 ```
 
-## Varsayımlar ve sınırlar
-
-- Program hasarı göremez, yalnızca haritayı bilir. Süreler hasarsız yollara göredir.
-- 1.000 kişi temsilîdir. Yürüme hızı ortalama 1,34 m/sn (sapma 0,26), merdivende yarısı; binadan çıkış
-  gecikmesi 0-120 sn.
-- Kalabalıkta yavaşlama, yokuş ve alan kapasitesi simülasyonda hesaba katılmaz.
-- Kat bilgisi yaklaşık sekiz binadan birinde var; diğerleri komşu binalara bakılarak tahmin edilir.
-- Alçak bölge "denizden 10 m'den az yüksek" demektir, tsunami taşkın haritası değildir. Yükseklikler birkaç metre
-  yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
-- Uydu resminde bir piksel 10 metredir; kenarlar harita çizgileriyle keskinleştirilir.
-- Yalnızca Kadıköy merkezi vardır. Haritanın kenarındaki evler için dışarıda daha yakın bir alan olabilir;
-  program bu durumda uyarır.
-
 ## Lisanslar
 
-Harita verisi © OpenStreetMap katkıcıları; ondan türetilen `src/data/merkez.json` da
-[ODbL](https://opendatacommons.org/licenses/odbl/) altındadır. Uydu resmi ve yükseklik Copernicus verisinden
+Harita verisi © OpenStreetMap katkıcıları; ondan türetilen `src/data/*.json` da
+[ODbL](https://opendatacommons.org/licenses/odbl/) altındadır. Uydu resimleri ve yükseklik Copernicus verisinden
 üretilmiştir (içerir: değiştirilmiş Copernicus Sentinel verisi, 2026). Toplanma alanı ve park sınırları Kadıköy
 Belediyesi Açık Veri Portalı'ndan (CC BY 3.0 ve CC BY 4.0) uyarlanmıştır. Yazı tipi: Overpass, SIL Open Font License.
 

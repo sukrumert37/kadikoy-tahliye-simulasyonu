@@ -1,12 +1,12 @@
 {
   "name": "kadikoy-tahliye",
   "version": "1.0.0",
-  "description": "Gerçek harita verisiyle Kadıköy tahliye simülasyonu",
+  "description": "Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi",
   "scripts": {
     "test": "vitest run --testTimeout=30000",
     "dev": "vite",
     "build": "tsc && vite build && node tools/tek-dosya.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/offline.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/offline.mjs && node tests/guvenlik.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

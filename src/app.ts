@@ -134,17 +134,17 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
     $('result').textContent = reachable
       ? `${count(PEOPLE)} kişiden ${count(PEOPLE * 0.95)}’si ${within(p95)} toplanma alanına varıyor.`
-      : `${count(lost)} kişi toplanma alanına ulaşamıyor.`;
+      : `Bu denemede ${count(lost)} kişi toplanma alanına ulaşamıyor.`;
     const avg = delays.reduce((a, b) => a + b, 0) / (delays.length || 1);
-    $('impact').textContent = !changed
-      ? 'Bu denemede henüz enkaz yok. Haritadaki bir yola dokunup ne değiştiğine bak.'
-      : [
-        delays.length ? `${count(delays.length)} kişinin varışı ortalama ${duration(avg)} gecikiyor.` : lost ? '' : 'Gecikmesi belirgin olan kimse yok.',
-        reachable && diff >= 1 ? `${count(PEOPLE * 0.95)} kişinin varması ${duration(diff)} uzuyor.` : '',
-        lost && reachable ? `${count(lost)} kişi mahsur kalıyor.` : '',
-        stranded ? `${count(stranded)} kişi, sonradan kapattığın alanda bekliyor.` : '',
-        c.arrived ? `Değişiklik, henüz varmamış ${count(PEOPLE - c.arrived)} kişiyi etkiliyor. Tam etkiyi görmek için başa al.` : '',
-      ].filter(Boolean).join(' ');
+    const news = [
+      delays.length ? `${count(delays.length)} kişinin varışı ortalama ${duration(avg)} gecikiyor.` : lost ? '' : 'Gecikmesi belirgin olan kimse yok.',
+      reachable && diff >= 1 ? `${count(PEOPLE * 0.95)} kişinin varması ${duration(diff)} uzuyor.` : '',
+      lost && reachable ? `${count(lost)} kişi mahsur kalıyor.` : '',
+      stranded ? `${count(stranded)} kişi, sonradan kapattığın alanda bekliyor.` : '',
+      c.arrived ? `Değişiklik, henüz varmamış ${count(PEOPLE - c.arrived)} kişiyi etkiliyor. Tam etkiyi görmek için başa al.` : '',
+    ].filter(Boolean).join(' ');
+    $('impact').textContent = !changed ? 'Bu denemede henüz enkaz yok. Haritadaki bir yola dokunup ne değiştiğine bak.'
+      : news && `Bu denemede ${news[0].toLocaleLowerCase('tr')}${news.slice(1)}`;
     chart.setData(baseline, f, changed);
     $<HTMLButtonElement>('clear').disabled = !(debris.length + closed.size);
     $('coast').setAttribute('aria-pressed', String(lowland.every((i) => closed.has(i))));

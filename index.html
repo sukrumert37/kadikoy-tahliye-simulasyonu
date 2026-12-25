@@ -107,7 +107,8 @@
       <ul id="walkCare" class="why"></ul>
       <p><b>Görevliler başka bir yön gösterirse onlara uy.</b> Program hasarı göremez, yolun açık ve güvenli olduğunu bilmez. Tehlikeli görünen yola girme, “Önüm kapalı” düğmesine dokun. Binalardan, duvarlardan ve elektrik tellerinden uzak yürü; ekrana değil yola bak.</p>
       <div class="row"><button id="walkFine">İyiyim mesajı yaz</button></div>
-      <p class="small">Ekran kapalıyken konum izlenmez, açınca yenilenir.</p>
+      <label id="screenRow" class="tick"><input id="screenOn" type="checkbox">Yürürken ekran açık kalsın</label>
+      <p class="small">Ekran kapalıyken konum izlenmez, açınca yenilenir. Ekranın açık kalması pili daha çabuk bitirir.</p>
     </section>
     <div id="planHome">
     <section>
@@ -115,7 +116,7 @@
         <button id="locate">Konumumu kullan</button>
         <button id="share">Aileme gönder</button>
       </div>
-      <p class="small">Seçtiğin ev ve aşağıda yazdıkların yalnızca bu cihazda saklanır, hiçbir yere gönderilmez. <button id="forget" class="link" hidden>Hepsini sil</button></p>
+      <p class="small">Seçtiğin ev, kimin yürüyeceği ve aşağıya yazdıkların yalnızca bu cihazda saklanır, hiçbir yere gönderilmez. <button id="forget" class="link" hidden>Hepsini sil</button></p>
       <h2>Kim yürüyecek?</h2>
       <div id="walkers" class="choice" role="group" aria-label="Kim yürüyecek?"></div>
     </section>

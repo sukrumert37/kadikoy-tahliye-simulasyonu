@@ -1,3 +1,4 @@
+import { canKeepScreenOn, keepScreenOn } from './screen';
 import { nearestEdge, NO_WHEELS, pointAt, STEPS, type Edge, type Graph } from '../sim/graph';
 import { advise, doubtful, fenced, planRoute, unsafe, WALKERS, type Advice, type Plan } from '../sim/plan';
 import { distanceTo, toLine } from '../sim/random';
@@ -139,6 +140,8 @@ export class PlanPanel {
     $('msgSend').onclick = () => { void this.fine(); };
     $('print').hidden = window !== window.top; // başka sayfaya gömülüyken tarayıcı yazdırmaya izin vermiyor
     $('print').onclick = () => this.print();
+    $('screenRow').hidden = !canKeepScreenOn();
+    $('screenOn').onchange = () => this.keepScreen(true);
     document.addEventListener('visibilitychange', this.awake);
     this.kept = saved ? saved.walk : null;
   }
@@ -171,7 +174,18 @@ export class PlanPanel {
   private readonly awake = (): void => {
     const w = this.walk;
     if (w && !document.hidden && !w.arrived && w.trouble !== 'denied') { this.track(w); this.renderWalk(w, false); }
+    if (!document.hidden) this.keepScreen(false); // ekran kapanınca tarayıcı bunu kendiliğinden bırakır
   };
+
+  /** Kutu işaretliyse ve kişi yoldaysa ekranı açık tutar, değilse bırakır. */
+  private keepScreen(asked: boolean): void {
+    const box = $<HTMLInputElement>('screenOn');
+    void keepScreenOn(box.checked && !!this.walk && !this.walk.arrived).then((ok) => {
+      if (ok || !asked) return;
+      box.checked = false;
+      this.say('Bu cihaz ekranı açık tutmaya izin vermedi. Ekran kararırsa dokun.');
+    });
+  }
 
   private readonly kin = [$<HTMLInputElement>('kinName'), $<HTMLInputElement>('kinPhone')];
 
@@ -377,6 +391,7 @@ export class PlanPanel {
       closures: kept ? kept.closures.map(([a, b, dir]) => this.closure(a, b, dir)) : [],
     };
     this.walk = w;
+    this.keepScreen(false);
     w.clock = window.setInterval(() => { if (this.walk === w && this.aged(w)) this.renderWalkText(w); }, 5000);
     window.scrollTo(0, 0); // telefonda harita ve yön yazısı birlikte görünsün
     if (!('geolocation' in navigator)) w.trouble = 'denied'; else this.track(w);
@@ -474,6 +489,7 @@ export class PlanPanel {
       if (accuracy > GOOD || gap <= LEFT) return false;
       w.arrived = false;
       w.within = 0;
+      this.keepScreen(false);
       this.track(w);
       this.reroute(true);
       this.say('Alandan uzaklaştın, yol yeniden gösteriliyor.');
@@ -487,6 +503,7 @@ export class PlanPanel {
     }
     w.arrived = true;
     this.say('');
+    this.keepScreen(false);
     navigator.geolocation.clearWatch(w.watch); // pil boşa gitmesin
     w.guard = window.setInterval(() => {
       navigator.geolocation.getCurrentPosition(({ coords: c }) => { if (this.walk === w && c.accuracy <= VAGUE) this.arrive(w, c.latitude, c.longitude, c.accuracy); },
@@ -511,6 +528,7 @@ export class PlanPanel {
     this.walk = null;
     document.body.classList.remove('walking');
     if (!w) return;
+    this.keepScreen(false);
     clearInterval(w.clock);
     clearInterval(w.guard);
     if ('geolocation' in navigator) navigator.geolocation.clearWatch(w.watch);

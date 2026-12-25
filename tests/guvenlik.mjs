@@ -149,6 +149,7 @@ const CASES = {
     assert.match(await text(page, 'impact'), /Bu denemede henüz enkaz yok/);
     await page.evaluate((i) => document.querySelectorAll('#areas button')[i].click(), before.alan);
     await page.click('#random');
+    assert.match(await text(page, 'impact'), /^Bu denemede \d/);
     await page.click('#t-plan');
     assert.equal(await page.isHidden('#trial'), true);
     assert.deepEqual(await plan(), before);
@@ -189,6 +190,26 @@ const CASES = {
       assert.match(await text(page, 'walkCare'), warns);
       await page.click('#walkEnd');
     }
+  },
+
+  async 'ekran yalnızca istenirse ve yürürken açık tutulur; izin yoksa söylenir'() {
+    const lock = () => { window.locks = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { if (window.noLock) throw new Error('izin yok'); window.locks++; return { released: false, async release() { if (!this.released) { this.released = true; window.locks--; } } }; } } }); };
+    const { page, context } = await open({ init: lock });
+    await ready(page);
+    await context.setGeolocation({ ...(await place(page, MODA, 260, 150)), accuracy: 12 });
+    await outside(page);
+    await says(page, 'planResult', /kaldı/);
+    const held = (n) => page.waitForFunction((k) => window.locks === k, n, { timeout: 5000 });
+    await held(0);
+    assert.equal(await page.isChecked('#screenOn'), false);
+    await page.check('#screenOn'); await held(1);
+    await page.click('#walkEnd'); await held(0);
+    await outside(page); await held(1);
+    await page.uncheck('#screenOn'); await held(0);
+    await page.evaluate(() => { window.noLock = true; });
+    await page.click('#screenOn');
+    await says(page, 'planNote', /açık tutmaya izin vermedi/);
+    assert.equal(await page.isChecked('#screenOn'), false);
   },
 
   async '"Hepsini sil" cihazda hiçbir kayıt bırakmaz'() {

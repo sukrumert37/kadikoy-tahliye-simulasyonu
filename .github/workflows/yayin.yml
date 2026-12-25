@@ -1,5 +1,6 @@
 # Her gönderimde sınar. GitHub Pages açıksa siteyi de yayınlar.
 # Açmak için: depo ayarları → Pages → Source: GitHub Actions
+# Eylemler sürüm adıyla değil değişmeyen kayıt numarasıyla çağrılır: sonradan değiştirilen kod çalışamaz.
 name: Sınama ve yayın
 
 on:
@@ -15,15 +16,15 @@ jobs:
   sinama:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event.repository.has_pages && github.ref == 'refs/heads/main'
         with:
           path: dist
@@ -42,4 +43,4 @@ jobs:
       group: pages
     steps:
       - id: yayin
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
