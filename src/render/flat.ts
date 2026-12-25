@@ -9,9 +9,9 @@ const FONT = 'Overpass, "Segoe UI", system-ui, sans-serif';
 const VIEW = 2 * Math.tan((38 * Math.PI) / 360); // 3B kameranın görüş açısıyla aynı uzaklık ölçüsü
 
 const line = (edges: Edge[]) => {
-  const p = new Path2D();
-  for (const e of edges) for (let k = 0; k < e.pts.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, e.pts[k], -e.pts[k + 1]);
-  return p;
+  const d: string[] = [];
+  for (const e of edges) for (let k = 0; k < e.pts.length; k += 2) d.push(k ? 'L' : 'M', String(e.pts[k]), ' ', String(-e.pts[k + 1]));
+  return new Path2D(d.join(''));
 };
 
 const signedArea = (p: number[]) => {
@@ -62,13 +62,14 @@ export class FlatView implements MapView {
     this.photo.src = photo;
     this.names = streetLabels(map, graph, 160);
 
+    // Çizgiyi tek metin olarak vermek, noktaları tek tek eklemekten kat kat hızlıdır.
     const poly = (list: number[][]) => {
-      const p = new Path2D();
+      const d: string[] = [];
       for (const dm of list) {
-        for (let k = 0; k < dm.length; k += 2) (k ? p.lineTo : p.moveTo).call(p, dm[k] / 10, -dm[k + 1] / 10);
-        p.closePath();
+        for (let k = 0; k < dm.length; k += 2) d.push(k ? 'L' : 'M', String(dm[k] / 10), ' ', String(-dm[k + 1] / 10));
+        d.push('Z');
       }
-      return p;
+      return new Path2D(d.join(''));
     };
     const frame = [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => v * 10);
     this.shapes = [
@@ -126,6 +127,8 @@ export class FlatView implements MapView {
   }
 
   zoom(f: number): void { this.zoomAt(1 / f, this.W / 2, this.H / 2); }
+  where(): [number, number, number] { return [this.x, this.y, this.H / this.scale / VIEW]; }
+  goTo([x, y, d]: [number, number, number]): void { this.x = x; this.y = y; this.scale = this.H / d / VIEW; this.moved(0); }
   turn(): void { /* 2B harita hep kuzeye bakar */ }
   setLook(look: Look): void { this.look = look; this.stale = true; }
   setClosures(debris: Debris[], closed: Set<number>): void { this.debris = debris; this.closed = closed; this.stale = true; }

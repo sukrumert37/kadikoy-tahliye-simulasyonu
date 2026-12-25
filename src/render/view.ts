@@ -9,6 +9,9 @@ export interface MapView {
   resize(w: number, h: number): void;
   home(): void;
   zoom(factor: number): void;
+  /** Bakılan yer [x, y, uzaklık]; 2B ile 3B arasında geçerken aynı yerde kalınır. */
+  where(): [number, number, number];
+  goTo(place: [number, number, number]): void;
   turn(rad: number): void;
   setLook(look: Look): void;
   setClosures(debris: Debris[], closed: Set<number>): void;

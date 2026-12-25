@@ -54,6 +54,7 @@ export class CityScene implements MapView {
   /** Hareket ederken ve dururken ekran noktası başına piksel */
   private moving = 1; private still = 1;
   private crisp = false; private restAt = 0;
+  private checked = false;
   private readonly budget: number;
 
   constructor(map: MapData, graph: Graph, private readonly opts: SceneOptions) {
@@ -62,7 +63,7 @@ export class CityScene implements MapView {
     this.renderer.debug.checkShaderErrors = false; // sonucu sormak ekran kartını bekletir, açılışı uzatır
     this.budget = small ? 3e6 : 9e6;
     this.edges = graph.edges;
-    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); opts.onLost(); });
+    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.fail(); });
     this.scene.background = new THREE.Color('#0f4553');
     const bounds = map.meta.bounds.map((v) => v / 10), [x0, y0, x1, y1] = bounds;
     this.half = [(x1 - x0) / 2, (y1 - y0) / 2];
@@ -156,6 +157,21 @@ export class CityScene implements MapView {
     this.controls = new MapControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 90, maxDistance: 9000, maxPolarAngle: 1.25, zoomToCursor: true });
     this.controls.addEventListener('change', () => { this.dirty = true; });
+  }
+
+  private failed = false;
+  /** 3B sürdürülemiyor: bir kez haber verir. Ekran bilerek kapatıldıysa sessiz kalır. */
+  private fail(): void {
+    if (this.failed) return;
+    this.failed = true;
+    this.opts.onLost();
+  }
+
+  /** Eski bir ekran kartı çizim programını derleyemediyse harita boş kalır; o zaman 2B'ye geçilir. */
+  private checkPrograms(): void {
+    const gl = this.renderer.getContext();
+    if (this.failed || gl.isContextLost()) return;
+    for (const p of this.renderer.info.programs || []) if (!gl.getProgramParameter((p as unknown as { program: WebGLProgram }).program, gl.LINK_STATUS)) { this.fail(); return; }
   }
 
   private plant(trees: number[], every: number): THREE.InstancedMesh {
@@ -255,8 +271,7 @@ export class CityScene implements MapView {
     this.dirty = true;
     // Boyalı yollar bilgi katmanıdır: binaların arkasında kaybolmasın diye en son çizilir, sokak adları da üstüne.
     const names = this.names.mesh.material as THREE.MeshBasicMaterial;
-    names.transparent = !!classes;
-    names.needsUpdate = true;
+    if (names.transparent !== !!classes) { names.transparent = !!classes; names.needsUpdate = true; }
     if (!classes) { if (this.painted) this.painted.mesh.visible = false; return; }
     if (!this.painted) {
       const { geometry, owner } = edgeRibbons(this.edges);
@@ -331,6 +346,17 @@ export class CityScene implements MapView {
 
   zoom(f: number): void { this.camera.position.sub(this.controls.target).multiplyScalar(f).add(this.controls.target); }
 
+  where(): [number, number, number] {
+    const { target } = this.controls;
+    return [target.x, -target.z, this.camera.position.distanceTo(target)];
+  }
+
+  goTo([x, y, d]: [number, number, number]): void {
+    const { target } = this.controls, away = this.camera.position.clone().sub(target).setLength(d);
+    target.set(x, 0, -y);
+    this.camera.position.copy(target).add(away);
+  }
+
   turn(rad: number): void {
     this.camera.position.sub(this.controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad).add(this.controls.target);
   }
@@ -355,6 +381,7 @@ export class CityScene implements MapView {
       this.setRatio(this.still); // harita durdu: aynı kareyi ekranın tam keskinliğinde bir kez daha çiz
       this.crisp = true;
       this.renderer.render(this.scene, this.camera);
+      if (!this.checked) { this.checked = true; setTimeout(() => this.checkPrograms(), 1000); }
       return false;
     }
     if (this.crisp) { this.setRatio(this.moving); this.crisp = false; }
@@ -381,6 +408,7 @@ export class CityScene implements MapView {
   }
 
   dispose(): void {
+    this.failed = true; // aşağıdaki bağlantı kapanışı hata sayılmasın
     this.controls.dispose();
     this.scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); ([] as THREE.Material[]).concat(o.material).forEach((m) => m.dispose()); } });
     this.renderer.dispose();

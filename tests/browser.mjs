@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [out, only] = process.argv.slice(2);
+const HOME = { latitude: 40.9852, longitude: 29.0268 };
 const url = new URL('../dist/index.html', import.meta.url).href;
 
 /** 2017 dolaylarının telefonu: WebGL 2, işaretçi olayları, boyut gözlemcisi ve yeni dizi işlevleri yok. */
@@ -24,7 +25,7 @@ const CASES = [
 
 async function check({ name, viewport, touch = false, old = false }) {
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, geolocation: { latitude: 40.9852, longitude: 29.0268 }, permissions: ['geolocation'] });
+  const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, geolocation: HOME, permissions: ['geolocation'] });
   const page = await context.newPage();
   if (old) await page.addInitScript(oldPhone);
   const errors = [];
@@ -139,8 +140,11 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.equal(await text('planResult'), byGps, 'öneriye geri dönmeli');
   if (out && viewport.width < 760) await page.screenshot({ path: `${out}/${name}-4-plan-tam.png`, fullPage: true });
   await page.evaluate(() => window.scrollTo(0, 0));
+  const gpsHome = await state(() => window.__sim.plan.home.join());
+  await state(() => window.__sim.plan.say('eski uyarı'));
   await tap(await road([0.5, 0.35]));
-  assert.notEqual(await state(() => window.__sim.plan.home.join()), '', 'dokununca ev taşınmalı');
+  assert.notEqual(await state(() => window.__sim.plan.home.join()), gpsHome, 'dokununca ev taşınmalı');
+  assert.equal(await page.isHidden('#planNote'), true, 'ev seçilince eski uyarı silinmeli');
   await page.click('#walkers button:nth-child(3)');
   assert.equal(await page.isVisible('#planWheel'), true);
   const shared = await state(() => window.__sim.plan.text());
@@ -186,13 +190,27 @@ async function check({ name, viewport, touch = false, old = false }) {
   await context.setGeolocation(goal);
   await page.waitForFunction(() => /toplanma alanındasın/.test(document.getElementById('planResult').textContent));
   assert.match(await state(() => window.__sim.plan.fineText()), /toplanma alanındayım\./);
+  // Varınca başka alan seçilirse konum izlenmeye devam etmeli
+  await state(() => { const { plan } = window.__sim, signs = document.querySelectorAll('.sign'); signs[(plan.walk.target + 3) % signs.length].click(); });
+  await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
+  const far = await text('planResult');
+  await context.setGeolocation(HOME);
+  await page.waitForFunction((t) => document.getElementById('planResult').textContent !== t, far, { timeout: 8000 });
   await page.click('#walkEnd');
   assert.equal(await page.isVisible('#planHome'), true);
   assert.match(await text('planResult'), /evinden yürüyerek/);
   await context.setGeolocation({ latitude: 41.2, longitude: 29.5 }); // harita dışı
   await settle(2200); // önceki konum bu süre geçerli sayılır
   await page.click('#walk');
-  await page.waitForFunction(() => /Haritanın dışındasın/.test(document.getElementById('planNote').textContent));
+  await page.waitForFunction(() => /Haritanın dışındasın/.test(document.getElementById('planResult').textContent));
+  assert.equal(await page.isHidden('#walkBlocked'), true);
+  assert.equal(await state(() => window.__sim.plan.fineText()), 'İyiyim.', 'harita dışındayken yanlış yer yazılmamalı');
+  await context.setGeolocation(HOME); // haritaya dönünce yol gelmeli
+  await page.waitForFunction(() => /kaldı/.test(document.getElementById('planResult').textContent));
+  await context.setGeolocation({ ...HOME, accuracy: 2000 });
+  await page.waitForFunction(() => /yanılabilir/.test(document.getElementById('planNote').textContent));
+  await context.setGeolocation(HOME);
+  await page.waitForFunction(() => document.getElementById('planNote').hidden, null, { timeout: 5000 });
   await page.click('#walkEnd');
 
   // Rehber
@@ -218,11 +236,33 @@ async function check({ name, viewport, touch = false, old = false }) {
   await page.click('#t-sim');
 
   if (!old) { // elle 2B'ye geçiş ve ekran kartı bağlantısının kopması
-    await page.click('#flat'); await settle();
+    const built = await state(async () => { // eski 3B ekran kapanırken harita ikinci kez kurulmamalı
+      const seen = new Set([window.__sim.view]);
+      document.getElementById('flat').click();
+      for (let i = 0; i < 40; i++) { seen.add(window.__sim.view); await new Promise((r) => setTimeout(r, 10)); }
+      return seen.size - 1;
+    });
+    assert.equal(built, 1, '2B harita bir kez kurulmalı');
+    await settle();
     assert.equal(await page.isHidden('#turn'), true);
     await shot('6-2b');
+    if (!touch) { // haritadan panele taşan sürükleme sonraki dokunmayı bozmamalı
+      const m = await page.locator('#map').boundingBox(), x = m.x + m.width / 2, y = m.y + m.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down();
+      await page.mouse.move(viewport.width - 20, viewport.height - 20, { steps: 4 }); await page.mouse.up();
+      await settle(400);
+      const n = await state(() => window.__sim.debris.length);
+      await tap(await road([0.5, 0.5]));
+      assert.equal(await state(() => window.__sim.debris.length), n + 1, 'dışarıda bırakılan sürüklemeden sonra dokunma çalışmalı');
+    }
+    // Yaklaşılan yer 2B ile 3B arasında korunmalı
+    await page.click('#zoomIn'); await page.click('#zoomIn'); await page.click('#zoomIn'); await settle(400);
+    const spot = await state(() => window.__sim.view.where());
     await page.click('#flat');
     await page.waitForFunction(() => !document.getElementById('turn').hidden);
+    await settle(300);
+    const kept = await state(() => window.__sim.view.where());
+    assert.ok(Math.hypot(kept[0] - spot[0], kept[1] - spot[1]) < 30 && Math.abs(kept[2] / spot[2] - 1) < 0.05, `yer korunmalı: ${spot} → ${kept}`);
     await state(() => window.__sim.view.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await page.waitForFunction(() => document.getElementById('turn').hidden, null, { timeout: 5000 });
   }

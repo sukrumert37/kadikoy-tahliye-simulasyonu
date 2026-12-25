@@ -11,6 +11,7 @@ export class Labels {
   private readonly signs: (Label & { num: HTMLElement; size: string })[];
   private readonly names: Label[];
   private readonly home: Label;
+  private readonly spoken: string[] = [];
 
   constructor(host: HTMLElement, private readonly map: MapData, pick: (area: number) => void) {
     this.signs = map.areas.map((a, i) => {
@@ -48,7 +49,8 @@ export class Labels {
       s.el.classList.toggle('off', off);
       if (s.el.classList.contains('chosen') !== (i === chosen)) { s.el.classList.toggle('chosen', i === chosen); s.w = 0; }
       const name = this.map.areas[i].name;
-      s.el.setAttribute('aria-label', !counts ? `${name}: yolu göster` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`);
+      const spoken = !counts ? `${name}: yolu göster` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`;
+      if (this.spoken[i] !== spoken) s.el.setAttribute('aria-label', this.spoken[i] = spoken);
     });
   }
 
@@ -59,10 +61,20 @@ export class Labels {
   }
 
   place(view: MapView, w: number, h: number): void {
+    // Önce bütün boylar değişir, sonra hepsi ölçülür, en son yerleştirilir: sayfa düzeni bir kez hesaplanır.
+    for (const s of this.signs) {
+      const d = view.project(s.x, s.y, s.up)[2], size = d < 1150 ? 'near' : d > 3800 ? 'far' : '';
+      if (size === s.size) continue;
+      s.size = size;
+      s.el.classList.toggle('near', size === 'near');
+      s.el.classList.toggle('far', size === 'far');
+      s.w = 0;
+    }
+    for (const list of [[this.home], this.signs, this.names]) for (const l of list) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+
     const taken: number[][] = [];
     const put = (l: Label, always: boolean) => {
       const [px, py, d] = view.project(l.x, l.y, l.up), y = py * h;
-      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
       const x = Math.min(w - l.w / 2 - 4, Math.max(l.w / 2 + 4, px * w)); // kenarda yazı kesilmesin
       const box = [x - l.w / 2 - 4, y - 24, x + l.w / 2 + 4, y + 2];
       const show = d < Infinity && px > 0 && px < 1 && py > 0 && py < 1
@@ -72,17 +84,9 @@ export class Labels {
         l.el.style.transform = `translate(${Math.round(x - l.w / 2)}px,${Math.round(y - l.h)}px)`; // tam piksel: yazı keskin kalır
         taken.push(box);
       }
-      return d;
     };
     put(this.home, true);
-    for (const s of this.signs) {
-      const d = put(s, true), size = d < 1150 ? 'near' : d > 3800 ? 'far' : '';
-      if (size === s.size) continue;
-      s.size = size;
-      s.el.classList.toggle('near', size === 'near');
-      s.el.classList.toggle('far', size === 'far');
-      s.w = 0;
-    }
+    for (const s of this.signs) put(s, true);
     for (const n of this.names) put(n, false);
   }
 }

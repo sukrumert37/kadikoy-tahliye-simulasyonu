@@ -247,9 +247,12 @@ function start(saved: Saved): void {
     $('transport').hidden = tab !== 'sim';
     tip.hidden = true;
     $('panel').scrollTop = 0;
-    setPlaying(playing);
     renderLayer();
-    plan.update(true);
+    if (tab === 'plan') { plan.update(true); return; } // haritayı ve sayıları da yeniler
+    view?.setRoute(null);
+    labels.setHome(null);
+    renderClosures();
+    setPlaying(playing);
   }
   for (const t of TABS) $(`t-${t}`).onclick = () => setTab(t);
   $('tabs').onkeydown = (e) => {
@@ -275,13 +278,14 @@ function start(saved: Saved): void {
     tip.style.left = `${Math.min(r.width - 110, Math.max(110, e.x - r.left))}px`;
     tip.style.top = `${Math.max(48, e.y - r.top - 16)}px`;
   }
-  let press: { id: number; x: number; y: number } | null = null, fingers = 0, hovering = 0;
-  const release = () => { fingers = Math.max(0, fingers - 1); };
+  // Basılı parmaklar numarayla tutulur: farenin bırakıldığı an kaçırılsa bile sonraki dokunma yeni sayılır.
+  const fingers = new Set<number>();
+  let press: { id: number; x: number; y: number } | null = null, hovering = 0;
   function listen(canvas: HTMLCanvasElement): void {
-    fingers = 0;
+    fingers.clear();
     onPress(canvas, {
-      down: (e) => { press = ++fingers === 1 ? e : null; tip.hidden = true; }, // iki parmak: yakınlaştırma
-      cancel: () => { release(); press = null; },
+      down: (e) => { fingers.add(e.id); press = fingers.size === 1 ? e : null; tip.hidden = true; }, // iki parmak: yakınlaştırma
+      cancel: (e) => { fingers.delete(e.id); press = null; },
       move: (e) => {
         if (!e.mouse || e.held || tab === 'guide' || (tab === 'plan' && plan.walking)) return;
         cancelAnimationFrame(hovering);
@@ -294,7 +298,7 @@ function start(saved: Saved): void {
         });
       },
       up: (e) => {
-        release();
+        fingers.delete(e.id);
         const p = press;
         press = null;
         if (!p || p.id !== e.id || tab === 'guide' || (tab === 'plan' && plan.walking) || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
@@ -344,6 +348,13 @@ function start(saved: Saved): void {
         console.warn('3B harita açılamadı, 2B gösteriliyor', err);
       }
     }
+    // Kullanıcı bir yere yaklaştıysa yeni görünüm de orayı göstersin.
+    let place = view?.where();
+    if (view && place) {
+      view.home();
+      const whole = view.where();
+      if (Math.hypot(place[0] - whole[0], place[1] - whole[1]) < 20 && Math.abs(place[2] / whole[2] - 1) < 0.02) place = undefined;
+    }
     view?.dispose();
     view = next ?? new FlatView(map, sim.graph, photo);
     laggy = false;
@@ -356,9 +367,10 @@ function start(saved: Saved): void {
     $('turn').hidden = !is3D;
     resize();
     view.home();
+    if (place) view.goTo(place);
     setLook(look);
     applyScenario();
-    plan.update(true);
+    if (tab === 'plan') plan.update(!place);
     // Yazı tipi haritadan sonra yüklenirse sokak adları yeniden yazılır.
     const drawn = view;
     void document.fonts?.ready.then(() => { if (view === drawn) drawn.setLook(look); });

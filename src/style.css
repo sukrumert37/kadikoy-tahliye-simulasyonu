@@ -23,7 +23,7 @@ body {
   font: 400 16px/1.45 Overpass, "Segoe UI", system-ui, sans-serif;
 }
 [hidden] { display: none !important; }
-button { font: inherit; color: inherit; cursor: pointer; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; } /* art arda dokunmada tarayıcı çift dokunmayı beklemesin */
 :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
 /* harita */

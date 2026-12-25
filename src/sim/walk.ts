@@ -40,7 +40,7 @@ export function standing(g: Graph, list: Closure[], x: number, y: number, usable
   const hit = nearestEdge(g, x, y, usable), p = [x, y];
   // Üst üste kapatılmış kısımların en dışındaki sınıra kadar geri
   let s = hit.s;
-  for (let again = true; again;) {
+  for (let again = true, left = list.length; again && left >= 0; left--) { // en çok liste boyu kadar: hiçbir durumda dönüp durmasın
     again = false;
     for (const c of list) {
       if (c.edge !== hit.edge || s < c.from || s > c.to) continue;
