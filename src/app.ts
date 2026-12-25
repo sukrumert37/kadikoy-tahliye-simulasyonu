@@ -464,6 +464,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
   onResize(stage, resize);
   setTab(tab);
+  plan.resume();
   void mount(memory.get('2b') === '1' || !canDo3D()).then(() => {
     if (!alive) return;
     $('loading').hidden = true;

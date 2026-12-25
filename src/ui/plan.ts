@@ -140,7 +140,7 @@ export class PlanPanel {
     $('print').hidden = window !== window.top; // başka sayfaya gömülüyken tarayıcı yazdırmaya izin vermiyor
     $('print').onclick = () => this.print();
     document.addEventListener('visibilitychange', this.awake);
-    if (saved && saved.walk) this.setOff(saved.walk);
+    this.kept = saved ? saved.walk : null;
   }
 
   saved(): PlanSaved {
@@ -157,6 +157,10 @@ export class PlanPanel {
       } : null,
     };
   }
+
+  private kept: PlanSaved['walk'];
+  /** Başka bölgede başlayan yürüyüşü sürdürür; arayüzün geri kalanı kurulduktan sonra çağrılır. */
+  resume(): void { if (this.kept) this.setOff(this.kept); this.kept = null; }
 
   stop(): void {
     this.asked++;
@@ -477,9 +481,8 @@ export class PlanPanel {
     }
     if (accuracy > SURE || gap > 0) { w.within = 0; return false; }
     if (++w.within === 1) {
-      // Duran kişinin konumu kendiliğinden yenilenmeyebilir: ikincisi istenir.
-      navigator.geolocation.getCurrentPosition(({ coords: c }) => { if (this.walk === w && !w.arrived) this.arrive(w, c.latitude, c.longitude, c.accuracy); },
-        () => { /* izleme sürüyor */ }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      // Duran kişinin konumu kendiliğinden yenilenmez: izleme yeniden başlatılınca telefon yeni bir ölçüm yapar.
+      setTimeout(() => { if (this.walk === w && !w.arrived && !w.hand && w.within === 1) this.track(w); }, 3000);
       return false;
     }
     w.arrived = true;

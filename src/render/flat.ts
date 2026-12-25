@@ -57,6 +57,7 @@ export class FlatView implements MapView {
   private route: number[] | null = null;
 
   constructor(map: MapData, graph: Graph) {
+    if (!this.ctx) throw new Error('2B çizim açılamadı'); // her karede hata vermek yerine baştan söylenir
     const [x0, y0, x1, y1] = map.meta.bounds.map((v) => v / 10);
     this.half = [(x1 - x0) / 2, (y1 - y0) / 2];
     this.names = streetLabels(map, graph, 160);
