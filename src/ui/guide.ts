@@ -28,7 +28,7 @@ function checklist(host: HTMLElement, key: string, items: string[]): void {
 const WHISTLE = { seconds: 60, every: 5, blasts: 3, hz: 3000 };
 
 /** Enkaz altındaki kişinin yerini duyurması için düdük: üç kısa ses, sonra dinlemek için sessizlik. Pil bitmesin diye kendiliğinden durur. */
-function whistle(button: HTMLElement): void {
+function whistle(button: HTMLElement): () => void {
   let ctx: AudioContext | null = null, timer = 0;
   const label = (on: boolean) => { button.textContent = on ? 'Düdüğü durdur' : 'Düdük sesi çal'; button.setAttribute('aria-pressed', String(on)); };
   const stop = () => { clearTimeout(timer); void ctx?.close(); ctx = null; label(false); };
@@ -55,11 +55,13 @@ function whistle(button: HTMLElement): void {
     timer = window.setTimeout(stop, WHISTLE.seconds * 1000);
     label(true);
   };
+  return stop;
 }
 
-export function guide(): void {
+/** Sekmeyi kurar; dönen işlev çalan düdüğü susturur. */
+export function guide(): () => void {
   const $ = (id: string) => document.getElementById(id)!;
   checklist($('bag'), 'canta', BAG);
   checklist($('today'), 'bugun', TODAY);
-  whistle($('whistle'));
+  return whistle($('whistle'));
 }

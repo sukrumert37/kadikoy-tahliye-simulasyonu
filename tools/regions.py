@@ -24,3 +24,30 @@ class Region:
         self.kx, self.ky = 111320 * math.cos(math.radians(self.lat)), KY
     def xy(self, lat, lon): return ((lon - self.lon) * self.kx, (lat - self.lat) * self.ky)
     def earth(self, x, y): return (self.lat + y / self.ky, self.lon + x / self.kx)
+
+def main(osm, out):
+    """Bölge çerçeveleri ve mahalle sınırları: python3 tools/regions.py veri/osm.pkl src/data/bolgeler.json"""
+    import json, pickle
+    from shapely.geometry import LineString
+    from shapely.ops import polygonize, unary_union
+    nodes, ways, rels, _, _ = pickle.load(open(osm, "rb"))
+    def area(members):
+        lines = [LineString([nodes[i][::-1] for i in ways[r][0] if i in nodes]) for k, r, role in members if k == "way" and r in ways and sum(i in nodes for i in ways[r][0]) > 1]
+        return max(polygonize(unary_union(lines)), key=lambda g: g.area, default=None)
+    limits = [(t, m) for m, t in rels.values() if t.get("boundary") == "administrative"]
+    district = next(g for t, m in limits if t.get("admin_level") == "6" and t.get("name") == "Kadıköy" and (g := area(m)))
+    out_list = []
+    for t, m in limits:
+        g = area(m) if t.get("admin_level") == "8" else None
+        if g is None or not district.buffer(1e-5).contains(g.representative_point()) or g.intersection(district).area < .9 * g.area: continue
+        c = g.centroid if g.contains(g.centroid) else g.representative_point()
+        out_list.append([t["name"].replace(" Mahallesi", ""), round(c.y, 5), round(c.x, 5), [round(v, 5) for p in list(g.simplify(5e-5).exterior.coords)[:-1] for v in (p[1], p[0])]])
+    order = "abcçdefgğhıijklmnoöprsştuüvyz"
+    out_list.sort(key=lambda q: [order.find(ch) for ch in q[0].replace("İ", "i").replace("I", "ı").lower()])
+    regions = [{"id": k, "name": v[0], "box": list(v[1:])} for k, v in REGIONS.items()]
+    json.dump({"regions": regions, "quarters": out_list}, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+    print(len(out_list), "mahalle:", ", ".join(q[0] for q in out_list))
+
+if __name__ == "__main__":
+    import sys
+    main(*sys.argv[1:3])

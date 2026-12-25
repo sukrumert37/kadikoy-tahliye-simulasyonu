@@ -22,6 +22,8 @@ export interface MapData {
   outside: [string, number, number][];
   /** İlçe sınırı; resmî liste yalnızca bunun içini kapsar */
   district: number[][];
+  /** Aynı sınırın karadaki çizgileri */
+  border: number[][];
   /** Belediyenin tahliye yolu olarak işaretlediği yol parçaları */
   evac: number[];
   /** [ad, x, y, tür: 0 semt, 1 tanınan yer, 2 hastane, 3 itfaiye] */

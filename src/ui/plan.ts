@@ -1,4 +1,4 @@
-import { pointAt, STEPS, type Edge, type Graph } from '../sim/graph';
+import { nearestEdge, pointAt, STEPS, type Edge, type Graph } from '../sim/graph';
 import { advise, PER_PERSON, planRoute, unsafe, WALKERS, type Advice, type Plan } from '../sim/plan';
 import { insidePolygon } from '../sim/random';
 import { elevation, inLow } from '../sim/terrain';
@@ -19,6 +19,16 @@ export interface PlanHooks {
   show(home: [number, number] | null, plan: Plan | null, focus: boolean): void;
   /** Yolun, yazdırılacak düz harita resmi */
   picture(plan: Plan): string;
+  /** Konumu ya da evi bildirir; oraya daha uygun bir bölge haritası açılıyorsa true. */
+  near(lat: number, lon: number): boolean;
+  inDistrict(x: number, y: number): boolean;
+}
+
+type Place = [number, number]; // enlem, boylam
+/** Bölge değişince ya da sayfa yenilenince korunan durum; yerler enlem ve boylamdır. */
+export interface PlanSaved {
+  home: Place | null;
+  walk: null | { target: number; closures: [Place, Place, 1 | -1][]; at: [number, number, number] | null };
 }
 
 /** Yola çıkmış kişi. Simülasyondaki enkaz ve kapalı alanlar burada yok sayılır: onlar gerçek değil. */
@@ -34,6 +44,13 @@ interface Walk {
   arrived: boolean;
   /** Konum haritanın dışında */
   outside: boolean;
+  /** Son bilinen konum: enlem, boylam, yanılma payı */
+  fix: [number, number, number] | null;
+  /** Daha uygun bir bölgeye geçiliyor; `early`: ilk konumda, yani alan orada yeniden seçilmeli */
+  moving: boolean;
+  early: boolean;
+  /** Son konum denemesi sorunluydu */
+  trouble?: boolean;
 }
 const ARRIVED = 15, STEP = 5, REFRAME = 45; // m
 const AWAY = 150; // m: evden bundan uzakta yola çıkana, bulunduğu yere göre alan seçilir
@@ -41,7 +58,9 @@ const VAGUE = 300; // m: konum bundan çok yanılabiliyorsa yol göstermek yanı
 
 /** "Evimin planı" sekmesi: evin yerine göre hem yakın hem güvenli alan, nedenleri, yolu ve yedeği. */
 export class PlanPanel {
+  /** Evin haritadaki yeri; ev yoksa ya da başka bölgedeyse null */
   home: [number, number] | null = null;
+  private address: Place | null = null;
   chosen = -1;
   private walker = 0;
   /** Haritadan elle seçilen alan; -1 ise öneri gösterilir */
@@ -51,10 +70,11 @@ export class PlanPanel {
   /** Konum beklenirken eve elle dokunulursa geç gelen konum onu değiştirmesin */
   private asked = 0;
 
-  constructor(private readonly map: MapData, private readonly graph: Graph, private readonly hooks: PlanHooks) {
+  constructor(private readonly map: MapData, private readonly graph: Graph, private readonly hooks: PlanHooks, saved?: PlanSaved) {
     // Ev, enlem ve boylam olarak saklanır: harita büyüse de yeri kaymaz.
     const [lat, lon] = (memory.get('evim') ?? '').split(',').map(Number);
-    if (lat && lon) { const p = this.fromEarth(lat, lon); if (this.inside(p[0], p[1])) this.home = p; }
+    this.address = saved && saved.home ? saved.home : lat && lon ? [lat, lon] : null;
+    this.home = this.address && this.onMap(this.address);
     this.walker = Math.min(WALKERS.length - 1, Number(memory.get('kim')) || 0);
     WALKERS.forEach((w, i) => {
       const b = document.createElement('button');
@@ -66,7 +86,7 @@ export class PlanPanel {
     $('share').onclick = () => { void this.share(); };
     $('planAuto').onclick = () => { this.picked = -1; this.update(true); };
     $('forget').onclick = () => {
-      this.home = null;
+      this.home = this.address = null;
       this.picked = -1;
       this.asked++;
       this.say('');
@@ -79,19 +99,38 @@ export class PlanPanel {
       input.value = memory.get(key) ?? '';
       input.oninput = () => { memory.set(key, input.value.trim()); this.renderForget(); };
     });
-    $('walk').onclick = () => this.setOff();
     $('walkBlocked').onclick = () => this.blockAhead();
     $('walkEnd').onclick = () => { this.stopWalk(); this.say(''); this.update(true); };
     for (const id of ['fine', 'walkFine']) $(id).onclick = () => { void this.fine(); };
     $('print').hidden = window !== window.top; // başka sayfaya gömülüyken tarayıcı yazdırmaya izin vermiyor
     $('print').onclick = () => this.print();
+    if (saved && saved.walk) this.setOff(saved.walk);
   }
+
+  saved(): PlanSaved {
+    const w = this.walk, spot = (c: Closure, s: number): Place => {
+      const p = [0, 0];
+      pointAt(this.graph.edges[c.edge], s, p);
+      return this.earth(p[0], p[1]);
+    };
+    return {
+      home: this.address,
+      walk: w && !w.arrived ? {
+        target: w.target >= 0 && !w.early ? this.map.areas[w.target].no : -1, at: w.fix,
+        closures: w.closures.map((c): [Place, Place, 1 | -1] => [spot(c, c.from), spot(c, c.to), c.dir]),
+      } : null,
+    };
+  }
+
+  stop(): void { this.asked++; this.stopWalk(); }
 
   private readonly kin = [$<HTMLInputElement>('kinName'), $<HTMLInputElement>('kinPhone')];
 
-  private renderForget(): void { $('stored').hidden = !this.home && !this.kin.some((i) => i.value); }
+  private renderForget(): void { $('stored').hidden = !this.address && !this.kin.some((i) => i.value); }
 
   get walking(): boolean { return !!this.walk; }
+  /** Yola çıkmak istedi ama konumu daha gelmedi */
+  get waiting(): boolean { return !!this.walk && !this.walk.at; }
 
   /** Yürürken "önüm kapalı" denen yerler; yürünmüyorsa null. */
   get obstacles(): Debris[] | null {
@@ -107,9 +146,20 @@ export class PlanPanel {
     return [(lon - origin[1]) * perDegree[0], (lat - origin[0]) * perDegree[1]];
   }
 
-  private toEarth(x: number, y: number): [string, string] {
+  private earth(x: number, y: number): Place {
     const { origin, perDegree } = this.map.meta;
-    return [(origin[0] + y / perDegree[1]).toFixed(5), (origin[1] + x / perDegree[0]).toFixed(5)];
+    return [origin[0] + y / perDegree[1], origin[1] + x / perDegree[0]];
+  }
+
+  private toEarth(x: number, y: number): [string, string] {
+    const [lat, lon] = this.earth(x, y);
+    return [lat.toFixed(5), lon.toFixed(5)];
+  }
+
+  /** Yerin haritadaki karşılığı; bu bölgede değilse null. */
+  private onMap([lat, lon]: Place): [number, number] | null {
+    const p = this.fromEarth(lat, lon);
+    return this.inside(p[0], p[1]) ? p : null;
   }
 
   /** Deniz kabarırsa güvenli sayılmayacak alan. */
@@ -120,13 +170,30 @@ export class PlanPanel {
     return x > x0 && x < x1 && y > y0 && y < y1;
   }
 
-  setHome(x: number, y: number): void {
+  setHome(x: number, y: number): void { this.settle(this.earth(x, y)); }
+
+  private settle(place: Place): void {
     this.asked++;
+    if (this.walk) this.stopWalk(); // konum beklerken yerini elle gösterdi
     this.say('');
-    this.home = [x, y];
+    this.address = place;
+    this.home = this.onMap(place);
     this.picked = -1;
-    memory.set('evim', this.toEarth(x, y).join(','));
+    memory.set('evim', place.map((v) => v.toFixed(5)).join(','));
+    if (this.hooks.near(place[0], place[1])) this.say('Çevresi daha iyi görünen harita açılıyor.');
     this.update(true);
+  }
+
+  /** Sekme açılınca: ev başka bölgedeyse onun haritasına geçer. */
+  goHome(): void {
+    if (!this.walk && this.address && !this.home) this.hooks.near(this.address[0], this.address[1]);
+  }
+
+  /** Konum daha gelmeden başka sekmeye geçildiyse yola çıkmaktan vazgeçilir. */
+  stopWaiting(): void {
+    if (!this.waiting) return;
+    this.stopWalk();
+    this.say('');
   }
 
   /** Tabelasına dokunulan alanın yolunu gösterir. */
@@ -146,7 +213,7 @@ export class PlanPanel {
 
   update(focus: boolean): void {
     const w0 = this.walk;
-    for (const id of ['planHome', 'walk']) $(id).hidden = !!w0;
+    for (const id of ['planHome', 'go']) $(id).hidden = !!w0;
     for (const id of ['walkRow', 'walkWay', 'walkInfo']) $(id).hidden = !w0;
     this.renderForget();
     if (w0) { this.renderWalk(w0, focus); return; }
@@ -194,6 +261,8 @@ export class PlanPanel {
   /** Önerinin gerekçeleri: [olumlu mu, cümle]. */
   private reasons([x, y]: [number, number], best: Plan, area: AreaData): [boolean, string][] {
     const { nearest, direct } = this.advice, out: [boolean, string][] = [];
+    if (!this.hooks.inDistrict(x, y)) out.push([false, 'Burası Kadıköy’ün dışında. Kendi ilçenin alanları bu haritada yok; sana daha yakın olanı e-Devlet’ten öğren.']);
+    else if (this.toBorder(x, y) < Math.min(best.meters, 500)) out.push([false, 'İlçe sınırına yakınsın. Komşu ilçenin daha yakın bir alanı olabilir; onlar bu haritada yok, e-Devlet’ten bak.']);
     if (nearest) {
       const other = this.map.areas[nearest.area], gap = best.meters - nearest.meters;
       if (nearest.area === best.area) out.push([true, 'Evine en yakın resmî toplanma alanı.']);
@@ -221,44 +290,85 @@ export class PlanPanel {
     return out;
   }
 
+  /** İlçe sınırına kuş uçuşu uzaklık (m); sınır bu haritada görünmüyorsa sonsuz. */
+  private toBorder(x: number, y: number): number {
+    let least = Infinity;
+    for (const l of this.map.border) for (let k = 0; k + 3 < l.length; k += 2) {
+      const ax = l[k] / 10, ay = l[k + 1] / 10, dx = l[k + 2] / 10 - ax, dy = l[k + 3] / 10 - ay;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      least = Math.min(least, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    }
+    return least;
+  }
+
   // --- yola çıkınca ---
 
-  private setOff(): void {
-    if (!('geolocation' in navigator)) { this.say('Bu tarayıcı konum vermiyor. Haritada evine dokunup yolu oradan izle.'); return; }
+  /** Bulunulan yerden alana götürür; ev seçilmiş olması gerekmez. `kept`: başka bölgeden sürdürülen yürüyüş. */
+  setOff(kept?: NonNullable<PlanSaved['walk']>): void {
+    if (!('geolocation' in navigator)) { this.say('Bu tarayıcı konum vermiyor. Haritada bulunduğun yere dokun, yolu oradan göstereyim.'); this.update(false); return; }
     this.say('');
     this.asked++;
-    const w: Walk = { watch: 0, target: this.chosen, at: null, plan: null, closures: [], framed: null, arrived: false, outside: false };
+    if (this.walk) this.stopWalk();
+    const w: Walk = {
+      watch: 0, at: null, plan: null, framed: null, arrived: false, outside: false, fix: null, moving: false, early: false,
+      target: kept ? this.map.areas.findIndex((a) => a.no === kept.target) : this.chosen,
+      closures: kept ? kept.closures.map(([a, b, dir]) => this.closure(a, b, dir)) : [],
+    };
     this.walk = w;
     window.scrollTo(0, 0); // telefonda harita ve yön yazısı birlikte görünsün
     this.track(w);
+    if (kept && kept.at) this.arrive(w, kept.at[0], kept.at[1], kept.at[2], true);
+    else {
+      // Hassas konum gecikebilir; telefonun az önce bildiği yer hemen kullanılır.
+      navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+        if (this.walk === w && !w.fix && c.accuracy <= VAGUE) this.arrive(w, c.latitude, c.longitude, c.accuracy);
+      }, () => { /* izleme sürüyor */ }, { maximumAge: 60000, timeout: 5000 });
+    }
     this.update(false);
+  }
+
+  /** Başka bölgede kapatılmış yol kısmının bu haritadaki karşılığı. */
+  private closure(a: Place, b: Place, dir: 1 | -1): Closure {
+    const p = this.fromEarth(a[0], a[1]), q = this.fromEarth(b[0], b[1]);
+    const mid = nearestEdge(this.graph, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2), only = (e: Edge) => e === this.graph.edges[mid.edge];
+    const s = nearestEdge(this.graph, p[0], p[1], only).s, t = nearestEdge(this.graph, q[0], q[1], only).s;
+    return { edge: mid.edge, from: Math.min(s, t), to: Math.max(s, t), dir };
   }
 
   /** Konumu izlemeye başlar; her yeni konumda yolu yeniler. */
   private track(w: Walk): void {
-    let trouble = false;
     w.watch = navigator.geolocation.watchPosition(({ coords }) => {
       if (this.walk !== w) return;
       if (coords.accuracy > VAGUE) {
-        trouble = true;
-        this.say(`Konumun ${meters(coords.accuracy)} yanılabilir, bu yüzden yol gösterilmiyor. Açık havada biraz bekle ya da “Bitir”e dokunup evinden çizilen yolu izle.`);
+        w.trouble = true;
+        this.say(`Konumun ${meters(coords.accuracy)} yanılabilir, bu yüzden yol gösterilmiyor. Açık havada biraz bekle ya da haritada bulunduğun yere dokun.`);
         return;
       }
-      const [x, y] = this.fromEarth(coords.latitude, coords.longitude), out = !this.inside(x, y);
-      if (out || w.outside) { w.outside = out; this.update(false); }
-      if (trouble) { trouble = false; this.say(''); }
-      if (out || (w.at && Math.hypot(x - w.at[0], y - w.at[1]) < STEP)) return;
-      this.say(coords.accuracy > 60 ? `Konumun ${meters(coords.accuracy)} kadar yanılabilir. Sokak adlarına da bak.` : '');
-      const first = !w.at;
-      w.at = [x, y];
-      if (first) this.firstTarget(w);
-      this.reroute(!w.framed || Math.hypot(x - w.framed[0], y - w.framed[1]) > REFRAME);
+      this.arrive(w, coords.latitude, coords.longitude, coords.accuracy);
     }, (err) => {
       if (this.walk !== w) return;
-      trouble = true;
+      w.trouble = true;
       if (err.code === 1) { this.stopWalk(); this.update(false); }
-      this.say(err.code === 1 ? 'Konum izni verilmedi. Haritada evine dokunup yolu oradan izleyebilirsin.' : 'Konum alınamıyor. Turuncu çizgideki sokak adlarını izle; açık alanda yeniden denenir.');
+      this.say(err.code === 1 ? 'Konum izni verilmedi. Haritada bulunduğun yere dokun, yolu oradan göstereyim.' : 'Konum alınamıyor. Turuncu çizgideki sokak adlarını izle; açık alanda yeniden denenir.');
     }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }
+
+  /** Yeni konum geldi. */
+  private arrive(w: Walk, lat: number, lon: number, accuracy: number, kept = false): void {
+    const first = !w.at;
+    w.fix = [lat, lon, accuracy];
+    const [x, y] = this.fromEarth(lat, lon), out = !this.inside(x, y), moving = this.hooks.near(lat, lon);
+    if (moving && !w.moving && first && !kept) w.early = true;
+    const changed = out !== w.outside || moving !== w.moving;
+    w.outside = out;
+    w.moving = moving;
+    if (changed) this.update(false);
+    if (w.trouble) { w.trouble = false; this.say(''); }
+    if (out || (w.at && Math.hypot(x - w.at[0], y - w.at[1]) < STEP)) return;
+    this.say(accuracy > 60 ? `Konumun ${meters(accuracy)} kadar yanılabilir. Sokak adlarına da bak.` : '');
+    w.at = [x, y];
+    if (first && !kept) this.firstTarget(w);
+    this.reroute(!w.framed || Math.hypot(x - w.framed[0], y - w.framed[1]) > REFRAME);
   }
 
   /**
@@ -312,10 +422,10 @@ export class PlanPanel {
   private renderWalk(w: Walk, focus: boolean): void {
     const area = w.target >= 0 ? this.map.areas[w.target] : null, { plan, at } = w;
     this.chosen = w.target;
-    $('planResult').textContent = w.outside ? 'Haritanın dışındasın.' : !at ? 'Konumun bekleniyor.'
+    $('planResult').textContent = w.outside ? (w.moving ? 'Bulunduğun yerin haritası açılıyor.' : 'Haritanın dışındasın.') : !at ? 'Konumun bekleniyor.'
       : w.arrived && area ? `${area.name} toplanma alanındasın.`
         : plan && area ? `${area.name}: ${meters(plan.meters)} kaldı, ${about(plan.seconds)}.` : 'Buradan açık bir yol kalmadı.';
-    $('walkWay').textContent = w.outside ? 'Harita şimdilik yalnızca Kadıköy merkezini kapsıyor. En yakın açık, geniş yere yürü.' : !at ? 'Açık havada birkaç saniye sürebilir. İnternet gerekmez.'
+    $('walkWay').textContent = w.outside ? (w.moving ? '' : 'Harita yalnızca Kadıköy’ü kapsıyor. En yakın açık, geniş yere yürü.') : !at ? 'Açık havada birkaç saniye sürebilir. Beklemek istemezsen haritada bulunduğun yere dokun.'
       : w.arrived && area ? (unsafe(area) ? 'Bu alan alçakta. Sarsıntı kuvvetliyse burada bekleme, denizden ve dereden uzağa, yükseğe yürü.' : 'Burada kal, görevlileri dinle. Hasarlı binaya geri dönme.')
         : plan ? (plan.streets.length ? `Şimdi ${plan.streets[0]}${plan.streets[1] ? `, sonra ${plan.streets[1]}` : ''}.` : 'Turuncu çizgiyi izle.')
           : 'Binalardan uzak, en yakın açık yerde bekle ya da işaretlerini silip yeniden dene.';
@@ -326,7 +436,7 @@ export class PlanPanel {
     this.hooks.show(w.outside ? null : at, w.arrived || w.outside ? null : plan, focus);
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     $('planNote').textContent = text;
     $('planNote').hidden = !text;
   }
@@ -337,10 +447,10 @@ export class PlanPanel {
     this.say('Konumun bekleniyor');
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (turn !== this.asked) return;
-      const [x, y] = this.fromEarth(coords.latitude, coords.longitude);
-      if (!this.inside(x, y)) { this.say('Şu an haritanın dışındasın. Harita şimdilik yalnızca Kadıköy merkezini kapsıyor.'); return; }
+      const place: Place = [coords.latitude, coords.longitude];
       if (coords.accuracy > VAGUE) { this.say(`Konumun ${meters(coords.accuracy)} yanılabilir, bu yüzden işaretlenmedi. Haritada evine dokun.`); return; }
-      this.setHome(x, y);
+      if (!this.onMap(place) && !this.hooks.near(place[0], place[1])) { this.say('Şu an haritanın dışındasın. Harita yalnızca Kadıköy’ü kapsıyor.'); return; }
+      this.settle(place);
       if (coords.accuracy > 60) this.say(`Konumun yaklaşık ${meters(coords.accuracy)} yanılabilir. İşaret yanlış yerdeyse haritada doğru yere dokun.`);
     }, () => { if (turn === this.asked) this.say('Konum alınamadı. Haritada evine dokun.'); }, { enableHighAccuracy: true, timeout: 15000 });
   }

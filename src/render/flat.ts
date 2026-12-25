@@ -3,7 +3,7 @@ import type { Simulation } from '../sim/simulation';
 import type { Debris, MapData } from '../sim/types';
 import { onPress } from '../ui/pointer';
 import { streetLabels, type StreetLabel } from './streets';
-import { LOW_COLOR, PHASE_COLORS, ROUTE_COLOR, headroom, sharpness, type Look, type MapView } from './view';
+import { BORDER_COLOR, LOW_COLOR, PHASE_COLORS, ROUTE_COLOR, headroom, sharpness, type Look, type MapView } from './view';
 
 const FONT = 'Overpass, "Segoe UI", system-ui, sans-serif';
 const VIEW = 2 * Math.tan((38 * Math.PI) / 360); // 3B kameranın görüş açısıyla aynı uzaklık ölçüsü
@@ -41,7 +41,8 @@ export class FlatView implements MapView {
   private readonly edges: Edge[];
   private painted: { path: Path2D; color: string }[] = [];
   private showLow = false;
-  private readonly photo = new Image();
+  private photo: HTMLImageElement | null = null;
+  private readonly border: Path2D;
   private readonly half: [number, number];
   private W = 1; private H = 1; private dpr = 1;
   private x = 0; private y = 0; private scale = 0.4;
@@ -55,11 +56,9 @@ export class FlatView implements MapView {
   private sim: Simulation | null = null;
   private route: number[] | null = null;
 
-  constructor(map: MapData, graph: Graph, photo: string) {
+  constructor(map: MapData, graph: Graph) {
     const [x0, y0, x1, y1] = map.meta.bounds.map((v) => v / 10);
     this.half = [(x1 - x0) / 2, (y1 - y0) / 2];
-    this.photo.onload = () => { this.stale = true; };
-    this.photo.src = photo;
     this.names = streetLabels(map, graph, 160);
 
     // Çizgiyi tek metin olarak vermek, noktaları tek tek eklemekten kat kat hızlıdır.
@@ -108,6 +107,7 @@ export class FlatView implements MapView {
       return out;
     };
     this.areas = map.areas.map((a) => poly(a.polys));
+    this.border = new Path2D(map.border.map((l) => l.reduce((d, v, k) => d + (k % 2 ? `${-v / 10}` : `${k ? 'L' : 'M'}${v / 10} `), '')).join(''));
     this.low = poly(map.low.reduce<number[][]>((a, r) => a.concat(r), []));
     this.edges = graph.edges;
     this.gestures();
@@ -130,6 +130,7 @@ export class FlatView implements MapView {
   where(): [number, number, number] { return [this.x, this.y, this.H / this.scale / VIEW]; }
   goTo([x, y, d]: [number, number, number]): void { this.x = x; this.y = y; this.scale = this.H / d / VIEW; this.moved(0); }
   turn(): void { /* 2B harita hep kuzeye bakar */ }
+  setPhoto(img: HTMLImageElement): void { this.photo = img; this.stale = true; }
   setLook(look: Look): void { this.look = look; this.stale = true; }
   setClosures(debris: Debris[], closed: Set<number>): void { this.debris = debris; this.closed = closed; this.stale = true; }
   setPeople(sim: Simulation | null): void { this.sim = sim; this.dirty = true; }
@@ -200,7 +201,7 @@ export class FlatView implements MapView {
   }
 
   private drawBase(): void {
-    const c = this.base.getContext('2d')!, photo = this.look === 'uydu' && this.photo.complete && this.photo.width > 0;
+    const c = this.base.getContext('2d')!, photo = this.look === 'uydu' ? this.photo : null;
     this.staleAt = 0;
     this.drawn = { x: this.x, y: this.y, scale: this.scale };
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -209,7 +210,7 @@ export class FlatView implements MapView {
     this.world(c);
     c.lineCap = c.lineJoin = 'round';
     if (photo) {
-      c.drawImage(this.photo, -this.half[0], -this.half[1], 2 * this.half[0], 2 * this.half[1]);
+      c.drawImage(photo, -this.half[0], -this.half[1], 2 * this.half[0], 2 * this.half[1]);
     } else {
       for (const s of this.shapes) { c.fillStyle = s.fill; c.fill(s.path); }
     }
@@ -249,6 +250,11 @@ export class FlatView implements MapView {
         if (this.scale > 0.9) c.stroke(p);
       }
     }
+    c.setLineDash([26, 14]);
+    c.lineWidth = Math.max(5, 2 / this.scale);
+    c.strokeStyle = BORDER_COLOR;
+    c.stroke(this.border);
+    c.setLineDash([]);
     c.lineWidth = Math.max(5, 2.4 / this.scale);
     for (const p of this.painted) { c.strokeStyle = p.color; c.stroke(p.path); }
     if (this.route) {
@@ -258,7 +264,7 @@ export class FlatView implements MapView {
       c.strokeStyle = '#fff'; c.lineWidth = w * 1.8; c.stroke();
       c.strokeStyle = ROUTE_COLOR; c.lineWidth = w; c.stroke();
     }
-    this.drawNames(c, photo);
+    this.drawNames(c, !!photo);
     for (const d of this.debris) {
       const r = Math.max(d.r, 8 / this.scale);
       c.beginPath(); c.arc(d.x, -d.y, r, 0, 7);

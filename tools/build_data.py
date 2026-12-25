@@ -3,8 +3,9 @@
 
   python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.1150 veri 5
   python3 tools/build_satellite.py merkez veri/merkez.png
-  curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
-  python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
+  curl -o veri/dem40.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
+  curl -o veri/dem41.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N41_00_E029_00_DEM/Copernicus_DSM_COG_10_N41_00_E029_00_DEM.tif
+  python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem40.tif,veri/dem41.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
 
 Koordinatlar: merkeze göre desimetre tam sayı, x doğu, y kuzey.
 """
@@ -144,7 +145,8 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     parts = list(coast.geoms) if hasattr(coast, "geoms") else [coast]
     main_coast = max(parts, key=lambda g: g.length)
     cc = list(main_coast.coords); far = x1 + 1500
-    land = make_valid(Polygon(cc + [(far, cc[-1][1]), (far, cc[0][1])]))
+    top = max(y1, *(p[1] for p in cc)) + 1500  # çizgi kuzeybatıdan güneydoğuya iner; karanın kuzeyi ve doğusu açıktır
+    land = make_valid(Polygon(cc + [(far, cc[-1][1]), (far, top), (cc[0][0], top)]))
     if hasattr(land, "geoms"): land = max((g for g in land.geoms if g.geom_type == "Polygon"), key=lambda g: g.area)
 
     # Harita, kenarları kesilmiş bir maket gibi çizilir: her şey çerçeveye kırpılır.
@@ -176,18 +178,18 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         try: lv = float(t.get("building:levels", "").split(";")[0])
         except ValueError: lv = 0
         found.append((orient(g.simplify(0.35)), t, lv, [h for h in inner if g.contains(h)]))
-    known = [(g.centroid.x, g.centroid.y, g.area, lv) for g, _, lv, _ in found if lv > 0 and g.area >= 35]
+    known = [(g.centroid.x, g.centroid.y, g.area, lv) for g, _, lv, _ in found if 0 < lv <= 20 and g.area >= 35]  # kuleler çevresine örnek olmaz
 
     def levels(g, t, lv):
-        """Etiket yoksa en yakın, benzer büyüklükteki 5 etiketli binanın ortancası.
-        Etiketli binalarda birini saklayıp tahmin edince ortalama hata 0,9 kat çıkıyor."""
+        """Etiket yoksa en yakın, benzer büyüklükteki 5 etiketli binanın ortancası; küçük tabana yüksek bina konmaz.
+        Etiketli binalarda birini saklayıp tahmin edince ortalama hata küçük binalarda 0,9, bütün ilçede 2,4 kat."""
         if lv > 0: return lv
         a = g.area
         if t["building"] in ("mosque", "church", "kiosk", "garage", "service"): return 2 if a > 60 else 1
         if a < 35: return 1
         c = g.centroid
         near = sorted(known, key=lambda k: math.hypot(k[0] - c.x, k[1] - c.y) * (1 + abs(math.log(a / k[2]))))[:5]
-        return sorted(k[3] for k in near)[2]
+        return min(sorted(k[3] for k in near)[2], max(2, round(a / 18)))
 
     pois = [Point(P[i]) for i, t in ntags.items() if ("shop" in t or t.get("amenity") in FOOD) and inside(P[i])]
     shapes = [g for g, *_ in found]
@@ -266,6 +268,9 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     lines = [LineString([P[i] for i in ways[r][0] if i in P]) for kind, r, _ in border if kind == "way" and r in ways and sum(i in P for i in ways[r][0]) > 1]
     district = max(polygonize(unary_union(lines)), key=lambda q: q.area)
 
+    edge = district.exterior.intersection(frame.intersection(land)).difference(main_coast.buffer(60))
+    border_lines = [dm(q.simplify(2).coords) for q in getattr(linemerge(edge) if edge.geom_type == "MultiLineString" else edge, "geoms", [edge]) if q.geom_type == "LineString" and q.length > 40]
+
     # --- belediyenin haritasındaki tahliye yolları ---
     blue = evacuation_roads(roads_map, R)
     evac = {i for i, (e, line) in enumerate(zip(edges, road_lines)) if e[2] <= 4 and blue(line)}
@@ -322,7 +327,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     sharpen(raw_photo, frame, [
         [ring(q) for k, q in greens if k == 0], street(lambda c: c > 4), street(lambda c: c <= 4), [ring(q) for k, q in greens if k == 1],
         [ring(q) for q in water] + parts_of(frame.difference(land)),
-        roof(lambda k: k == TILED), roof(lambda k: k != TILED)], shapes, sharp)
+        roof(lambda k: k == TILED), roof(lambda k: k != TILED)], shapes, sharp, 74 if region == next(iter(REGIONS)) else 64)
     crisp = Satellite(Image.open(sharp).convert("RGB"), x0, y0, x1, y1)
     for g, b in zip(shapes, blds): b[6] = sum(round(v) << n for v, n in zip(crisp.mean(g), (16, 8, 0)))
 
@@ -349,9 +354,9 @@ def main(region, src, photo, dem, roads_map, out, sharp):
             "names": names, "nodes": npts, "edges": edges, "buildings": blds,
             "land": clipped(land, 0.6), "greens": greens, "water": water,
             "plazas": plazas, "low": with_holes(low, 3), "ground": ground.grid(frame, 40),
-            "areas": aout, "outside": away, "district": clipped(district, 2), "evac": evac, "places": places,
+            "areas": aout, "outside": away, "district": clipped(district, 2), "border": border_lines, "evac": evac, "places": places,
             "trees": dm(trees), "rails": rails, "crossings": crossings}
-    json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"))
+    json.dump(data, open(out, "w"), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     print(f"düğüm {len(ids)}, yol parçası {len(edges)}, ağ {kept/1000:.1f} km, bağlantısız atılan {lost/1000:.1f} km")
     print(f"bina {len(blds)}, kat etiketli {tagged}, konut sayılan {sum(b[2] for b in blds)}")
     print(f"alan {len(aout)}, dışarıda yakın {len(away)}, tahliye yolu {sum(road_lines[i].length for i in evac) / 1000:.1f} km ({len(evac)} parça)")

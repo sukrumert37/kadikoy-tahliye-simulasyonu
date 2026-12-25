@@ -10,7 +10,7 @@ import { dashes, edgeRibbons, flatPolygons, flatRegions, photoUV, ribbons, roadR
 import { People } from './people';
 import { RouteLine } from './route';
 import { streetLabels, type StreetLabel } from './streets';
-import { headroom, LOW_COLOR, sharpness, type Look, type MapView } from './view';
+import { BORDER_COLOR, headroom, LOW_COLOR, sharpness, type Look, type MapView } from './view';
 
 // Saydam malzemeler üç boyutlu nesnelerden sonra çizilir ve binaların üstüne taşardı. Zemin katmanları bu yüzden
 // "saydam" işaretlenmez; karışım elle açılır, sıraları `renderOrder` ile binalardan öncedir.
@@ -19,7 +19,7 @@ const ON_GROUND = { transparent: false, blending: THREE.CustomBlending, depthTes
 const SEA_LEVEL = -4, BASE = -34, FOV = 38;
 const AREA_OPEN = '#2fa866', AREA_CLOSED = '#b98d94';
 
-export interface SceneOptions { photo: string; people: number; onLost: () => void; onSlow: () => void }
+export interface SceneOptions { people: number; onLost: () => void; onSlow: () => void }
 
 /** Kadıköy maketi: deniz, kara, yollar, binalar, ağaçlar ve kamera. WebGL 2 ister; yoksa kurucu hata verir. */
 export class CityScene implements MapView {
@@ -43,7 +43,8 @@ export class CityScene implements MapView {
   private readonly trees: THREE.InstancedMesh;
   private readonly low: THREE.Object3D[] = [];
   private readonly edges: Edge[];
-  private painted: { mesh: THREE.Mesh; owner: number[] } | null = null;
+  private painted: { mesh: THREE.Mesh; owner: number[]; whole: boolean } | null = null;
+  private readonly photo = new THREE.Texture();
   private readonly names: { mesh: THREE.Mesh; paint: (look: Look) => void };
   private readonly ray = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -69,7 +70,7 @@ export class CityScene implements MapView {
     this.half = [(x1 - x0) / 2, (y1 - y0) / 2];
     const frame = [x0, y0, x1, y0, x1, y1, x0, y1].map((v) => v * 10);
 
-    const texture = new THREE.TextureLoader().load(opts.photo, () => { this.dirty = true; });
+    const texture = this.photo;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const photoMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
@@ -115,6 +116,8 @@ export class CityScene implements MapView {
     for (const m of this.roadsOnPhoto) Object.assign(m, { stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
     layer(dashes(roads((c) => c < 3), 9, 3.2, 0.32), '#ffffff');
     layer(zebras(map.crossings), '#ffffff');
+
+    layer(ribbons(map.border, 7), BORDER_COLOR, true);
 
     const shade = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2),
       new THREE.ShadowMaterial({ color: '#23434a', opacity: 0.32, ...ON_GROUND }));
@@ -237,6 +240,13 @@ export class CityScene implements MapView {
     return { mesh, paint };
   }
 
+  setPhoto(img: HTMLImageElement): void {
+    if (this.photo.image === img) return;
+    this.photo.image = img;
+    this.photo.needsUpdate = true;
+    this.dirty = true;
+  }
+
   setLook(look: Look): void {
     const photo = look === 'uydu';
     this.look.value = photo ? 1 : 0;
@@ -273,12 +283,19 @@ export class CityScene implements MapView {
     const names = this.names.mesh.material as THREE.MeshBasicMaterial;
     if (names.transparent !== !!classes) { names.transparent = !!classes; names.needsUpdate = true; }
     if (!classes) { if (this.painted) this.painted.mesh.visible = false; return; }
+    const list = this.edges.map((_, i) => i).filter((i) => classes[i] >= 0), whole = list.length === this.edges.length;
+    if (this.painted && !(whole && this.painted.whole)) {
+      this.scene.remove(this.painted.mesh);
+      this.painted.mesh.geometry.dispose();
+      (this.painted.mesh.material as THREE.Material).dispose();
+      this.painted = null;
+    }
     if (!this.painted) {
-      const { geometry, owner } = edgeRibbons(this.edges);
+      const { geometry, owner: at } = edgeRibbons(list.map((i) => this.edges[i])), owner = at.map((k) => list[k]);
       geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(owner.length * 3), 3));
       const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       this.scene.add(mesh);
-      this.painted = { mesh, owner };
+      this.painted = { mesh, owner, whole };
     }
     const { mesh, owner } = this.painted, at = mesh.geometry.getAttribute('color') as THREE.BufferAttribute, rgb = colors.map((c) => new THREE.Color(c));
     owner.forEach((e, i) => { const c = rgb[classes[e]]; at.setXYZ(i, c.r, c.g, c.b); });
@@ -411,6 +428,7 @@ export class CityScene implements MapView {
     this.failed = true; // aşağıdaki bağlantı kapanışı hata sayılmasın
     this.controls.dispose();
     this.scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); ([] as THREE.Material[]).concat(o.material).forEach((m) => m.dispose()); } });
+    this.photo.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();
