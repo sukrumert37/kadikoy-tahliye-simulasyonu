@@ -43,7 +43,7 @@ export function emergency(setOff: () => void): Now {
       for (const [k, v] of [['Çök', 'Olduğun yerde dizlerinin üstüne çök.'], ['Kapan', 'Başını ve enseni koru. Yanında sağlam bir masa varsa altına gir.'], ['Tutun', 'Sağlam bir yere tutun, sarsıntı durana kadar bırakma.']]) dl.append(make('dt', k), make('dd', v));
       box.append(dl,
         make('p', 'Koşma. Merdivene, balkona, asansöre gitme.', 'strong'),
-        make('p', 'Dışarıdaysan binadan, duvardan, direkten uzaklaş; çömel, başını koru. Araçtaysan sağa çek, dur; köprüde, tünelde, tel altında bekleme.'),
+        make('p', 'Dışarıdaysan binadan, duvardan, direkten uzaklaş; çömel, başını koru. Araçtaysan sağa çek, dur, içinde bekle; köprüde, üst geçit ya da tel altında durma.'),
         button('Sarsıntı durdu', () => show('where')));
     } else if (step === 'where') {
       head.textContent = 'Neredesin?';
@@ -77,7 +77,13 @@ export function emergency(setOff: () => void): Now {
 
   $('shake').onclick = () => show('shake');
   $('go').onclick = () => show('where');
-  ask.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+  ask.onkeydown = (e) => {
+    if (e.key === 'Escape') return close();
+    if (e.key !== 'Tab') return;
+    // Klavyeyle gezen kişi, açık yönergenin dışındaki düğmelere kaçmasın
+    const all = ask.querySelectorAll<HTMLElement>('button, a'), first = all[0], last = all[all.length - 1], at = document.activeElement;
+    if (e.shiftKey ? at === first || !Array.from(all).some((b) => b === at) : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  };
 
   let known = '';
   const state = () => {

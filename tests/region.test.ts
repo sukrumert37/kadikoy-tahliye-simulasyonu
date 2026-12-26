@@ -5,13 +5,14 @@ import { buildGraph, nearestEdge, NO_WHEELS, PASSAGE, STEPS } from '../src/sim/g
 import { advise, APART, doubtful, OFF_ROAD, planRoute, unsafe, WALKERS } from '../src/sim/plan';
 import { insidePolygon, rng } from '../src/sim/random';
 import { bestRegion, betterRegion, margin, quarterAt, type Quarter, type Region } from '../src/sim/region';
-import { inLow } from '../src/sim/terrain';
+import { elevation, inLow } from '../src/sim/terrain';
 import type { MapData } from '../src/sim/types';
 
 const regions = list.regions as Region[], quarters = list.quarters as unknown as Quarter[];
 const raw = import.meta.glob<{ default: unknown }>('../src/data/*.json', { eager: true });
 const maps = regions.map((r) => raw[`../src/data/${r.id}.json`].default as MapData);
 const adult = WALKERS[0];
+const LOW = 12; // m, tools/build_data.py ile aynı
 
 describe('bölgeler', () => {
   it('konuma göre seçilir: çevresi en geniş görünen bölge açılır', () => {
@@ -95,7 +96,7 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
       expect(insidePolygon(a.polys[0], a.c[0], a.c[1])).toBe(true);
       expect(a.m2, a.name).toBeGreaterThan(80);
       expect(a.src.length).toBeGreaterThan(0);
-      if (a.elev < 9) expect(a.low || a.coastal || !inLow(map, a.c[0] / 10, a.c[1] / 10), a.name).toBe(true);
+      if (a.elev < LOW) expect(a.low, `${a.name} ${a.elev} m`).toBe(true);
       expect(planRoute(map, graph, home[0] / 10, home[1] / 10, adult, new Map(), { open: (k) => k === i }), a.name).not.toBeNull();
     });
   });
@@ -149,5 +150,50 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
     const lost = [[x0 - 400, y0 - 400], [x1 + 400, y1 + 400], [x0 - 60, y0 + 100]].filter(([x, y]) => nearestEdge(graph, x, y).dist > OFF_ROAD);
     expect(lost.length).toBeGreaterThan(0);
     for (const [x, y] of lost) expect(advise(map, graph, x, y, adult, new Map(), () => true)).toMatchObject({ best: null, spare: null, why: 'far' });
+  });
+});
+
+describe('alçak bölge', () => {
+  const dry = (m: MapData, x: number, y: number) => m.land.some((p) => insidePolygon(p, x * 10, y * 10));
+  /** İlçenin her 80 metresi: [enlem, boylam, o noktayı gösteren bölgelerin sonuçları] */
+  const spots: { lat: number; lon: number; seen: { id: string; low: boolean; z: number }[] }[] = [];
+  for (let lat = 40.9495; lat < 41.013; lat += 0.00072) for (let lon = 29.0175; lon < 29.112; lon += 0.00095) {
+    const seen = maps.map((m) => ({ m, x: (lon - m.meta.origin[1]) * m.meta.perDegree[0], y: (lat - m.meta.origin[0]) * m.meta.perDegree[1] }))
+      .filter(({ m, x, y }) => Math.abs(x) < m.meta.bounds[2] / 10 - 30 && Math.abs(y) < m.meta.bounds[3] / 10 - 30 && dry(m, x, y))
+      .map(({ m, x, y }) => ({ id: m.meta.region, low: inLow(m, x, y), z: elevation(m, x, y) }));
+    if (seen.length) spots.push({ lat, lon, seen });
+  }
+
+  it('denize uzak görünen bölgede de işaretlenir: belirgin alçak yer atlanmaz', () => {
+    expect(spots.length).toBeGreaterThan(3000);
+    // Yükseklik ızgarası 40 m aralıklıdır; falezde nokta bölgenin kenarına düşebilir, bu yüzden 20 m çevresinde aranır
+    const beside = (id: string, lat: number, lon: number) => { const m = maps.find((q) => q.meta.region === id)!;
+      const x = (lon - m.meta.origin[1]) * m.meta.perDegree[0], y = (lat - m.meta.origin[0]) * m.meta.perDegree[1];
+      return [[20, 0], [-20, 0], [0, 20], [0, -20], [14, 14], [-14, 14], [14, -14], [-14, -14]].some(([dx, dy]) => inLow(m, x + dx, y + dy)); };
+    const missed = spots.flatMap((s) => s.seen.filter((v) => v.z < LOW - 2 && !v.low && !beside(v.id, s.lat, s.lon)).map((v) => `${v.id} ${s.lat.toFixed(4)},${s.lon.toFixed(4)} ${v.z} m`));
+    expect(missed).toEqual([]);
+  });
+
+  it('aynı resmî alan bütün bölge haritalarında aynı değerlendirilir', () => {
+    const first = new Map<number, MapData['areas'][0]>();
+    for (const m of maps) for (const a of m.areas) {
+      const other = first.get(a.no);
+      if (!other) { first.set(a.no, a); continue; }
+      expect(a.low, `${a.name}: ${a.elev} m ve ${other.elev} m`).toBe(other.low);
+      if (a.m2 === other.m2) expect(Math.abs(a.elev - other.elev), a.name).toBeLessThan(1); // çerçevenin kestiği alanda görünen parça farklıdır
+    }
+  });
+
+  it('İBB ve ODTÜ raporundaki en kötü su basma oranlarının altında kalmaz', () => {
+    // Kadıköy Tsunami Risk Analizi ve Eylem Planı (2020): üç senaryonun en büyüğü, mahalle alanının yüzdesi
+    const report: Record<string, number> = { Fenerbahçe: 34.76, Zühtüpaşa: 28.22, Caferağa: 27.17, Rasimpaşa: 23.89, Caddebostan: 23.49, Suadiye: 18.93, Osmanağa: 17.58, Bostancı: 14.83 };
+    const total: Record<string, [number, number]> = {};
+    for (const s of spots) {
+      const q = quarterAt(quarters, s.lat, s.lon);
+      if (!q || !(q[0] in report)) continue;
+      const t = total[q[0]] = total[q[0]] || [0, 0];
+      t[0]++; if (s.seen.every((v) => v.low)) t[1]++;
+    }
+    for (const name of Object.keys(report)) expect(100 * total[name][1] / total[name][0], name).toBeGreaterThan(report[name]);
   });
 });

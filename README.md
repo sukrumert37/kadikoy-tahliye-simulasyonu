@@ -61,7 +61,7 @@ Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve 
 |---|---|
 | Köprü, tünel, alt geçit | Yol bunlardan geçirilmez. Başka yol yoksa yol gösterilmez ve nedeni yazılır |
 | Yolu bilinmeyen yer | En yakın yol 50 m'den uzaksa yol gösterilmez |
-| Alçak bölge | Denizden 10 m'den az yüksekteki ve kıyıdaki alan, ancak başka yer yoksa önerilir. Yüksekteki kişi alçağa indirilmez; mecbursa uyarılır |
+| Alçak bölge | Denizden 12 m'den az yüksekteki alan, ancak başka yer yoksa önerilir. Yüksekteki kişi alçağa indirilmez; mecbursa uyarılır |
 | Dar sokak | İki yandaki bina yıkılınca kapanabilecek sokak daha uzun sayılır |
 | Kapı | Açık olduğu bilinmeyen kapı 150 m uzunmuş gibi sayılır ve yazılır |
 | Okul, cami gibi çevrili yer | 200 m uzakmış gibi sayılır, "kapısı kilitli olabilir" yazılır |
@@ -78,8 +78,9 @@ konum gerekir; kişi uzaklaşırsa yol geri gelir.
   kapalı yol bilgisi yoktur.
 - Köprü, geçit, kapı ve merdivenler OpenStreetMap'te işaretlendiği kadar bilinir.
 - Alanların resmî kapasitesi bilinmiyor, bu yüzden yazılmaz. Büyüklükler harita sınırından hesaplanan yaklaşık değerlerdir.
-- "Alçak bölge" denizden 10 m'den az yüksek demektir, tsunami taşkın haritası değildir. Yükseklikler birkaç metre
-  yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
+- "Alçak bölge" denizden 12 m'den az yüksek demektir, tsunami taşkın haritası değildir; dışında kalan yer için güvence
+  vermez. Sınır, İBB ve ODTÜ'nün 2020 Kadıköy raporundaki üç senaryonun mahalle su basma oranlarını karşılayacak
+  biçimde seçildi. Yükseklikler birkaç metre yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
 - "Yardım yolları" katmanı, belediyenin haritasındaki bir resimden yaklaşık okunmuştur.
 - Komşu ilçelerin alanları yoktur. İlçe sınırındaki evler için dışarıda daha yakın bir alan olabilir.
 - Yönergeler AFAD'ın yayımladığı bilgilere göre özetlendi, uzman onayından geçmedi.

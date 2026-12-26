@@ -35,7 +35,9 @@ NOT_HOUSING = {"mosque", "church", "school", "industrial", "roof", "construction
                "train_station", "kiosk", "service", "stadium", "grandstand", "university", "hangar"}
 CLOSED_GATE = {"no", "private", "customers", "permit", "residents"}  # bu izinlerle işaretli kapıdan geçilmez
 GATES = {"gate", "turnstile", "swing_gate", "wicket_gate", "sliding_gate", "full-height_turnstile"}
-LOW = 10  # m: bundan alçak yerler tsunamide su altında kalabilecek kadar alçak sayılır
+# m: bundan alçak yerler tsunamide su altında kalabilecek kadar alçak sayılır. İBB-ODTÜ'nün Kadıköy raporundaki (2020)
+# en kötü senaryonun mahalle mahalle su basma oranlarının hepsini karşılayan en küçük sınır; 10 m ikisinde az kalıyordu.
+LOW = 12
 REACH = 0.72  # yıkılan binanın enkazı sokağa yüksekliğinin bu kadarı yayılır (Elbistan 2023, doi.org/10.3390/su17031254)
 FOOD = {"restaurant", "cafe", "bar", "pub", "fast_food", "pharmacy", "bank", "ice_cream"}
 LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtlarından
@@ -287,7 +289,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
 
     # --- zemin, alçak bölge ve resmî toplanma alanları ---
     ground = Ground(dem, list(zip(shapes, heights)), land, frame, R.earth)
-    low = ground.low(LOW, box(x0 - 900, y0 - 900, x1 + 900, y1 + 900).difference(land)).intersection(land)
+    low = ground.low(LOW).intersection(land)
     low = low.buffer(8).buffer(-8).intersection(land)
     official = json.loads((pathlib.Path(__file__).parent / "resmi_alanlar.json").read_text())
     works = [g for nd, t in ways.values() if t.get("landuse") == "construction" and (g := poly(nd))]
@@ -307,7 +309,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         c = max(getattr(part, "geoms", [part]), key=lambda q: q.area).representative_point()
         built = unary_union([shapes[j] for j in tree.query(part)]).intersection(part).area
         aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),
-                     "coastal": g.distance(main_coast) < 50, "elev": ground.under(part), "low": low.intersection(part).area > .3 * part.area,
+                     "coastal": g.distance(main_coast) < 50, "elev": (elev := ground.under(part)), "low": elev < LOW or low.intersection(part).area > .3 * part.area,
                      **({"note": a["uyari"]} if "uyari" in a else {}), **({"guess": 1} if a["dayanak"] == "eleme" else {}),
                      "c": dm([(c.x, c.y)]), "src": src_nodes, "polys": sorted(clipped(part, 0.5), key=lambda q: -Polygon([(q[k], q[k + 1]) for k in range(0, len(q), 2)]).area)})
         busy = sum(q.intersection(g).area for q in works)
@@ -414,7 +416,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     print(f"alan {len(aout)}, dışarıda yakın {len(away)}, tahliye yolu {sum(road_lines[i].length for i in evac) / 1000:.1f} km ({len(evac)} parça)")
     print("kıyı parçaları", [round(g.length) for g in parts], "kara km2", round(land.area / 1e6, 2))
     for a in aout: print(f"  {a['no']} {a['name']} | {a['kind']} | {a['m2']} m2 | kıyı {a['coastal']} | rakım {a['elev']} m | alçak {a['low']} | giriş {len(a['src'])}")
-    print(f"bina payı {ground.share:.2f} (ilişki {ground.fit:.2f}), alçak bölge {low.area / 1e6:.2f} km2")
+    print(f"alçak bölge {low.area / 1e6:.2f} km2")
     print("enkaz riski", np.percentile([e[6] for e in edges], [5, 25, 50, 75, 95]))
     print(f"kiremit {sum(b[5] == 1 for b in blds)}, dükkânlı {len(with_shop)}, ağaç {len(trees)}, ray {len(rails)}, yaya geçidi {len(crossings)}")
     print("kat dağılımı", sorted(collections.Counter(round(b[1] / 10) for b in blds).items()), "duvar", collections.Counter("".join(b[7] for b in blds)))

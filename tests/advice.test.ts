@@ -175,7 +175,7 @@ describe('harita verisi', () => {
 
   it('yükseklik ve alçak bölge birbiriyle uyumlu', () => {
     for (const a of map.areas) {
-      expect(a.low).toBe(a.elev < 10);
+      expect(a.low).toBe(a.elev < 12);
       expect(inLow(map, a.c[0] / 10, a.c[1] / 10)).toBe(a.low);
     }
     expect(inLow(map, ...at(40.9826, 29.0268))).toBe(false); // Moda sırtı

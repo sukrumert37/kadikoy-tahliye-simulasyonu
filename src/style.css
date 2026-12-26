@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .mine { background: var(--orange); color: #1f0c00; font-size: 16px; font-weight: 800; z-index: 4; }
 .mine::after { border-top-color: var(--orange); }
 .photo .place:not(.known) { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
-.sign {
+.sign { min-height: 24px;
   pointer-events: auto; display: flex; align-items: center; min-width: 30px; justify-content: center;
   border: 2px solid #fff; border-radius: 5px; background: var(--green); color: #fff;
   padding: 4px 6px 1px; font-size: 14px; line-height: 1.3; box-shadow: 0 2px 0 rgb(15 69 83 / .45);
@@ -93,8 +93,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .sign:focus-visible span { display: inline; }
 .sign:hover { z-index: 3; }
 .sign:focus-visible { z-index: 3; }
-.sign.far:not(.chosen) { min-width: 20px; padding: 2px 4px 0; border-width: 1.5px; font-size: 12px; line-height: 1.2; border-radius: 4px; }
-.sign.far:not(.chosen)::before { inset: -3px; }
+.sign.far:not(.chosen) { min-width: 20px; min-height: 0; padding: 2px 4px 0; border-width: 1.5px; font-size: 12px; line-height: 1.2; border-radius: 4px; }
+.sign.far:not(.chosen)::before { inset: -6px -3px; } /* parmakla basılan yer en az 24 px */
 .sign.far .person { width: 7px; }
 .sign.far b { margin-left: 4px; }
 .sign.far.off b { display: none; }
@@ -268,7 +268,9 @@ a { color: var(--green); }
   body { display: block; height: auto; }
   #now { padding: 10px 14px 6px; }
   #map { height: 50vh; height: 50svh; min-height: 330px; }
-  .walking #top { display: none; } /* yürürken harita ve yön yazısı aynı ekranda */
+  /* yürürken harita ve yön yazısı aynı ekranda; sayfanın başlığı ekran okuyucuya kalır */
+  .walking #top { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  .walking #tabs, .walking #quarter { display: none; }
   #panel { overflow: visible; }
   #transport { bottom: 12px; height: 50px; }
   #transport #play { min-width: 0; }

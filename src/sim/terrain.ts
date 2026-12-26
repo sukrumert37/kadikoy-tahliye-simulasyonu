@@ -1,7 +1,7 @@
 import { insidePolygon } from './random';
 import type { MapData } from './types';
 
-/** Alçak bölgede mi: denizden 10 m'den az yüksek olduğu için deniz kabarırsa su basabilecek kıyı ve dere boyu. Metre. */
+/** Alçak bölgede mi: denizden 12 m'den az yüksek olduğu için deniz kabarırsa su basabilecek kıyı ve dere boyu. Metre. */
 export const inLow = (map: MapData, x: number, y: number): boolean =>
   map.low.some(([rim, ...holes]) => insidePolygon(rim, x * 10, y * 10) && !holes.some((h) => insidePolygon(h, x * 10, y * 10)));
 

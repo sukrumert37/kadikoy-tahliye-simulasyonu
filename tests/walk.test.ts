@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import raw from '../src/data/merkez.json';
-import { buildGraph, nearestEdge } from '../src/sim/graph';
+import { buildGraph, nearestEdge, PASSAGE, pointAt } from '../src/sim/graph';
 import { planRoute, WALKERS } from '../src/sim/plan';
-import { rng } from '../src/sim/random';
+import { insidePolygon, rng } from '../src/sim/random';
 import type { MapData } from '../src/sim/types';
 import { closeAhead, closureBlocks, standing, type Closure } from '../src/sim/walk';
 import { tinyMap } from './helpers';
 
+const all = import.meta.glob<{ default: unknown }>(['../src/data/*.json', '!../src/data/bolgeler.json'], { eager: true });
 const [adult] = WALKERS, any = () => true;
+const homesOf = (m: MapData) => m.buildings.filter((b) => b[2] && m.district.some((d) => insidePolygon(d, b[3][0], b[3][1])));
 // 0 --100-- 1 --100-- 2(alan 0); 1'den kuzeye 3, oradan alana dolambaç
 const map = tinyMap({ nodes: [[0, 0], [100, 0], [200, 0], [100, 80], [200, 80]], edges: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 2]], homes: [], areas: [[2]] });
 const g = buildGraph(map);
@@ -53,11 +54,21 @@ describe('yürürken kapalı yol', () => {
       .toEqual(new Map([[4, [[10, 60]]], [2, [[1, 2]]]]));
   });
 
-  it('gerçek haritada art arda "önüm kapalı" hiçbir zaman kapalı yerden geçirmez', () => {
-    const real = raw as unknown as MapData, rg = buildGraph(real), r = rng(21);
+  it('kapalı parçanın öbür ucundaki kavşağa dolaşıp gelen kişi o parçadan geçirilmez', () => {
+    const c = closeAhead(go(20, 0, [])!.way)!; // 0-1 parçasının sonu, 1. kavşağa kadar kapalı değil
+    const corner = closeAhead([[0, 90, 100]])!;
+    expect(c.to).toBeLessThan(g.edges[0].len);
+    expect(corner.to).toBeLessThan(g.edges[0].len);
+    for (const list of [[c], [corner]]) for (const [e, a, b] of go(100, 0, list)!.way) for (const k of list) {
+      if (k.edge === e) expect(Math.min(a, b) >= k.to || Math.max(a, b) <= k.from).toBe(true);
+    }
+  });
+
+  it.each(Object.keys(all))('gerçek haritada art arda "önüm kapalı" hiçbir zaman kapalı yerden geçirmez: %s', (file) => {
+    const real = all[file].default as unknown as MapData, rg = buildGraph(real), r = rng(21), homes = homesOf(real);
     let rerouted = 0;
-    for (let k = 0; k < 25; k++) {
-      const [, , , p] = real.buildings[Math.floor(r() * real.buildings.length)], list: Closure[] = [];
+    for (let k = 0; k < 40; k++) {
+      const p = homes[Math.floor(r() * homes.length)][3], list: Closure[] = [];
       let me = [p[0] / 10, p[1] / 10];
       for (let n = 0; n < 6; n++) {
         const [x, y] = standing(rg, list, me[0], me[1], any), blocks = closureBlocks(list);
@@ -75,7 +86,39 @@ describe('yürürken kapalı yol', () => {
         if (next) { const at = 2 * Math.floor(r() * (next.pts.length / 2)); me = next.pts.slice(at, at + 2); }
       }
     }
-    expect(rerouted).toBeGreaterThan(60);
+    expect(rerouted).toBeGreaterThan(50);
+  });
+
+  it.each(Object.keys(all))('"yol yok" yalnızca gerçekten çıkış yoksa söylenir (ayrı bir aramayla denetlenir): %s', (file) => {
+    const real = all[file].default as unknown as MapData, rg = buildGraph(real), r = rng(5), homes = homesOf(real);
+    const near: number[][] = Array.from({ length: real.nodes.length / 2 }, () => []);
+    rg.edges.forEach((e, i) => { near[e.u].push(i); near[e.v].push(i); });
+    const goal = new Set(real.areas.reduce<number[]>((l, a) => l.concat(a.src), []));
+    const reach = (edge: number, s: number, c: Closure) => {
+      const cut = (i: number, a: number, b: number) => i === c.edge && Math.min(a, b) < c.to && Math.max(a, b) > c.from;
+      const e = rg.edges[edge], queue = (cut(edge, 0, s) ? [] : [e.u]).concat(cut(edge, s, e.len) ? [] : [e.v]), seen = new Set(queue);
+      while (queue.length) {
+        const n = queue.pop()!;
+        if (goal.has(n)) return true;
+        for (const i of near[n]) {
+          const x = rg.edges[i], m = x.u === n ? x.v : x.u;
+          if (!(x.mark & PASSAGE) && !cut(i, 0, x.len) && !seen.has(m)) { seen.add(m); queue.push(m); }
+        }
+      }
+      return false;
+    };
+    let tried = 0;
+    for (let k = 0; k < 100; k++) {
+      const p = homes[Math.floor(r() * homes.length)][3], plan = planRoute(real, rg, p[0] / 10, p[1] / 10, adult, new Map(), { open: any, careful: true });
+      if (!plan) continue;
+      const rest = plan.way.slice(Math.floor(r() * plan.way.length)), c = closeAhead(rest), [edge, from] = rest[0], me = [0, 0];
+      if (!c) continue;
+      pointAt(rg.edges[edge], from, me);
+      const [x, y] = standing(rg, [c], me[0], me[1], any);
+      if (!planRoute(real, rg, x, y, adult, closureBlocks([c]), { open: any, careful: true })) expect(reach(edge, from, c), JSON.stringify([edge, from, c])).toBe(false);
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(60);
   });
 
   it('yolun parçaları uç uca eklenir ve toplamı uzunluğu verir', () => {

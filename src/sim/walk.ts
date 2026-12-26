@@ -7,14 +7,15 @@ export interface Closure { edge: number; from: number; to: number; dir: 1 | -1 }
 
 /** Bundan kısa kalan parça kavşak sayılır: kapalı olan, bir sonraki sokaktır. */
 const CORNER = 8;
-const START = 3, REACH = 33;
+/** Kapalı kısım sonraki kavşağa değmez: değerse kavşağa öbür yandan gelen kişi enkazın içindeymiş gibi oradan geçirilirdi. */
+const START = 3, REACH = 33, GAP = 0.5;
 
 /** Kişinin önündeki yol kısmını kapatır; yan sokaklara dokunmaz. Alana varmak üzereyse null. */
 export function closeAhead(way: Plan['way']): Closure | null {
   for (const [edge, from, to] of way) {
     const left = Math.abs(to - from), dir = to > from ? 1 : -1;
     if (left < CORNER) continue;
-    const a = from + dir * START, b = from + dir * Math.min(left, REACH);
+    const a = from + dir * START, b = from + dir * Math.min(left - GAP, REACH);
     return { edge, from: Math.min(a, b), to: Math.max(a, b), dir };
   }
   return null;

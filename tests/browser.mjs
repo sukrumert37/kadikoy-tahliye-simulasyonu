@@ -113,7 +113,7 @@ async function check({ name, viewport, touch = false, old = false }) {
   assert.equal(await text('result'), before, 'temizleyince ilk sonuca dönmeli');
 
   // Haritayı renklendirme
-  for (const [layer, rows] of [['time', 5], ['risk', 3], ['low', 1]]) {
+  for (const [layer, rows] of [['time', 5], ['risk', 3], ['evac', 1], ['low', 1]]) {
     await page.click(`#layers [data-layer=${layer}]`);
     assert.equal(await page.locator('#legend span').count(), rows, `${layer} açıklaması`);
     assert.equal(await page.isVisible('#legend'), true);
