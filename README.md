@@ -2,6 +2,8 @@
 
 Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi. Tarayıcıda çalışır, internetsiz de açılır.
 
+**Siteyi aç:** https://sukrumert37.github.io/kadikoy-tahliye-simulasyonu/ (deneme sürümü)
+
 - **Acil durum:** "Yer sallanıyor" düğmesi çök, kapan, tutun yönergesini tam ekran gösterir. Sarsıntı sürerken yol
   gösterilmez. "Sarsıntı durdu" denince kişiye nerede olduğu sorulur: dışarıdaysa yol açılır, içerideyse önce çıkış
   adımları gelir, çıkamıyorsa 112 ve düdük.
