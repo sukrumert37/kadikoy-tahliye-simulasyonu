@@ -45,8 +45,8 @@ const CASES = {
     assert.equal(await page.getAttribute('#call', 'href'), 'tel:112');
     assert.equal(await page.isHidden('#p-sim'), true);
     assert.equal(await page.isHidden('#transport'), true);
-    assert.match(await text(page, 'state'), /Harita \d\d\.\d\d\.\d{4}, alan listesi 18\.10\.2021 tarihli\. Canlı hasar bilgisi yok/);
-    assert.match(await text(page, 'planList'), /18\.10\.2021.+doğrulanmadı/);
+    assert.match(await text(page, 'state'), /Harita \d\d\.\d\d\.\d{4}, alan listesi 24\.04\.2025 tarihli\. Canlı hasar bilgisi yok/);
+    assert.match(await text(page, 'planList'), /24\.04\.2025.+doğrulanmadı/);
   },
 
   async 'sarsıntı sürerken yol gösterilmez; dışarıdaki iki dokunuşta yola çıkar'() {
@@ -143,7 +143,7 @@ const CASES = {
     const plan = () => page.evaluate(() => { const { plan: p } = window.__sim; return { alan: p.chosen, mesaj: p.text() }; });
     await page.evaluate(() => { const { plan: p, map } = window.__sim, c = map.areas.find((a) => a.no === 48).c; p.tap(c[0] / 10 + 260, c[1] / 10 + 150); });
     const before = await plan();
-    assert.match(before.mesaj, /18\.10\.2021.+garanti değil/);
+    assert.match(before.mesaj, /24\.04\.2025.+garanti değil/);
     await page.click('#t-sim');
     assert.equal(await page.isVisible('#trial'), true, 'deneme olduğu yazmalı');
     assert.match(await text(page, 'impact'), /Bu denemede henüz enkaz yok/);
@@ -155,7 +155,7 @@ const CASES = {
     assert.deepEqual(await plan(), before);
     await page.click('#print');
     await page.waitForFunction(() => window.printed);
-    assert.match(await text(page, 'sheet'), /18\.10\.2021.+garanti değildir/s);
+    assert.match(await text(page, 'sheet'), /24\.04\.2025.+garanti değildir/s);
   },
 
   async 'iyiyim mesajı gönderilmeden görünür, konum ancak istenince eklenir'() {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import list from '../src/data/bolgeler.json';
+import areaList from '../tools/alan_listesi.txt?raw';
 import official from '../tools/resmi_alanlar.json';
+import appSource from '../src/app.ts?raw';
 import { buildGraph, nearestEdge, NO_WHEELS, PASSAGE, STEPS } from '../src/sim/graph';
 import { advise, APART, doubtful, OFF_ROAD, planRoute, unsafe, WALKERS } from '../src/sim/plan';
 import { insidePolygon, rng } from '../src/sim/random';
@@ -54,12 +56,25 @@ describe('bölgeler', () => {
 
   it('yeri bilinen her resmî alan en az bir bölgede vardır', () => {
     const shown = new Set(maps.flatMap((m) => m.areas.map((a) => a.no)));
-    const twin = new Set([129, 130]); // listede başka mahallede bir daha yazılan yerler bir kez gösterilir
-    const missing = official.alanlar.filter((a) => !shown.has(a.no));
-    for (const a of missing) {
-      const same = official.alanlar.find((b) => b.no !== a.no && shown.has(b.no) && (b.ad === a.ad || JSON.stringify(b.sinir) === JSON.stringify(a.sinir)));
-      expect(same || twin.has(a.no), `${a.no} ${a.ad}`).toBeTruthy();
+    expect(official.alanlar.filter((a) => !shown.has(a.no)).map((a) => a.ad)).toEqual([]);
+  });
+
+  it('belediyenin 24.04.2025 listesinin 152 sırası da vardır; çıkan alanlar gösterilmez, numaralar kaymaz', () => {
+    const rows = areaList.split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split('|').map((w) => w.trim()));
+    expect(rows.map((r) => +r[1])).toEqual(Array.from({ length: 152 }, (_, i) => i + 1));
+    expect(new Set(rows.map((r) => r[0])).size).toBe(152);
+    expect(official.alanlar.length + official.yeri_bulunamayan.length).toBe(152);
+    for (const map of maps) {
+      expect(map.meta.official).toBe('24.04.2025');
+      for (const a of map.areas) expect([38, 45, 134]).not.toContain(a.no); // listeden çıkanlar
     }
+    // Yarım kalan yürüyüş bu numarayla saklanır; kayarsa kişi başka bir alana yönlendirilir.
+    const name = new Map(official.alanlar.map((a) => [a.no, a.ad]));
+    expect([1, 48, 78, 153, 154, 155].map((n) => name.get(n))).toEqual(['Akasya Parkı', 'Moda Parkı', 'Özgürlük Parkı', '23 Nisan Parkı', 'Raket Tenis Kulübü', 'İhsan Sungu İlkokulu']);
+  });
+
+  it('kaynak yazısındaki tahmin sayısı veriyle aynıdır', () => {
+    expect(appSource).toContain(`${official.alanlar.filter((a) => a.dayanak !== 'ad').length} alanın yeri adıyla bulunamadı`);
   });
 });
 

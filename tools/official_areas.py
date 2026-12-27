@@ -3,7 +3,7 @@
 
   python3 tools/official_areas.py veri/dagilim.jpg veri/parklar.json veri/osm.pkl
 
-Ad ve numaralar Kaymakamlığın listesinden, sınırlar Kadıköy Belediyesi'nin açık verisinden gelir
+Adlar Kadıköy Belediyesi'nin 24.04.2025 listesinden, sınırlar belediyenin açık verisinden gelir
 (acikveri.kadikoy.bel.tr): "Mahalle Afet Toplanma Alanları" haritası (dagilim.jpg, CC BY 3.0) ve
 "Kadıköy Yeşil Alan" park sınırları (parklar.json, CC BY 4.0). Resimdeki yeşil parçalar, aynı parkların
 koordinatlı sınırlarına oturtularak haritaya çevrilir.
@@ -104,7 +104,7 @@ def main(picture, parks_file, osm):
     done, lost = {}, []
     for line in (HERE / "alan_listesi.txt").read_text().splitlines():
         if line.startswith("#"): continue
-        no, quarter, name, kind, spec, basis, *note = [w.strip() for w in line.split("|")]
+        no, _, quarter, name, kind, spec, basis, *note = [w.strip() for w in line.split("|")]
         if not spec: lost.append({"no": int(no), "ad": name, "mahalle": quarter}); continue
         note = note[0] if note else ""
         g = done[int(spec[1:])][0] if spec[0] == "=" else place(spec)
@@ -123,8 +123,8 @@ def main(picture, parks_file, osm):
     rows = [{"no": no, "ad": name, "mahalle": quarter, "tur": kind, "dayanak": basis, **({"uyari": note} if note else {}),
              "sinir": [[lat_lon(r) for r in (p.exterior, *p.interiors)] for p in getattr(g, "geoms", [g])]}
             for no, (g, quarter, name, kind, basis, note) in done.items()]
-    head = {"kaynak": "Kadıköy Kaymakamlığı, Kadıköy İlçesi Toplanma Alanları, 18.10.2021", "tarih": "18.10.2021",
-            "adres": "https://www.kadikoy.gov.tr/afad-toplanma-alanlari",
+    head = {"kaynak": "Kadıköy Belediyesi, afet.kadikoy.bel.tr, toplanma alanları listesi, 24.04.2025", "tarih": "24.04.2025",
+            "adres": "https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf",
             "sinir_kaynagi": "Kadıköy Belediyesi Açık Veri Portalı (CC BY): Mahalle Afet Toplanma Alanları haritası, Kadıköy Yeşil Alan",
             "not": "Bu dosyayı tools/official_areas.py üretir; ad ve yerler tools/alan_listesi.txt içinde. sinir: [enlem, boylam] çizgileri, her parçada önce dış çizgi sonra delikler."}
     dump = lambda v: json.dumps(v, ensure_ascii=False)

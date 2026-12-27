@@ -455,8 +455,9 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   const m = map.meta;
   const source = $('source');
   source.textContent = 'Bu bir gösterim, resmî tahliye planı değil. Toplanma alanları ';
-  source.append(link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', `Kadıköy Kaymakamlığının ${m.official} tarihli listesinden`),
-    ' alındı; güncel olduğu doğrulanmadı. Yerlerinin çoğu ',
+  source.append(link('https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf', `Kadıköy Belediyesinin ${m.official} tarihli listesinden`),
+    ' alındı. Bulunan en yeni resmî liste bu, ama bugün de geçerli olduğu doğrulanmadı. ',
+    link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', 'Kaymakamlığın sitesindeki liste'), ' daha eski (18.10.2021) ve biraz farklı. Alanların çoğunun yeri ',
     link('https://acikveri.kadikoy.bel.tr', 'Kadıköy Belediyesinin açık veri haritasıyla'), ' aynı adla eşleşiyor. 13 alanın yeri adıyla bulunamadı, tahmin edildi; bunlar ve durumu belirsiz olanlar haritada “?” ile görünür, önerilmez. ',
     link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'Kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
   $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir; “alçak bölge” bunlardan hesaplandı, resmî tsunami haritası değildir. Köprü, tünel, kapı ve merdivenler haritada işaretlendiği kadar bilinir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;

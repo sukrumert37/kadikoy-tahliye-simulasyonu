@@ -37,7 +37,7 @@ export interface MapData {
 
 export interface AreaData {
   name: string;
-  /** Resmî listedeki sıra numarası */
+  /** Programın değişmeyen alan numarası (tools/alan_listesi.txt) */
   no: number;
   kind: string;
   m2: number;

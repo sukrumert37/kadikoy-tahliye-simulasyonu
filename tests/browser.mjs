@@ -156,7 +156,7 @@ async function check({ name, viewport, touch = false, old = false }) {
   await page.click('#walkers button:nth-child(3)');
   assert.equal(await page.isVisible('#planWheel'), true);
   const shared = await state(() => window.__sim.plan.text());
-  assert.match(shared, /Buluşma yeri: .+\nYol: .+\nOraya gidemezsek: .+\nAlan listesi 18\.10\.2021.+garanti değil\.\nHarita: https:\/\/www\.openstreetmap\.org\/\S+\nAcil çağrı: 112$/);
+  assert.match(shared, /Buluşma yeri: .+\nYol: .+\nOraya gidemezsek: .+\nAlan listesi 24\.04\.2025.+garanti değil\.\nHarita: https:\/\/www\.openstreetmap\.org\/\S+\nAcil çağrı: 112$/);
 
   // Aile: yakının telefonu, mesaj ve yazdırılan sayfa
   await page.fill('#kinName', '<b>Ayşe</b>'); await page.fill('#kinPhone', '0555 000 00 00');

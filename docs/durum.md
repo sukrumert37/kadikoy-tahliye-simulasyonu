@@ -24,10 +24,20 @@ Son güncelleme: 27.12.2026. Her adımdan sonra yenilenir.
 Mahalle oranları raporun kendisinden değil, onu elle aktaran açık bir depodan alındı; Gazete Kadıköy'ün rapordan aktardığı
 rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açılamadı.
 
+## 27.12.2026: toplanma alanı listesi 2025'e geçti
+
+- Kaymakamlığın 18.10.2021 listesi yerine Kadıköy Belediyesinin afet sitesindeki 24.04.2025 listesi kullanılıyor. 2026 tarihli resmî
+  liste arandı (belediye, Kaymakamlık, açık veri portalı, web), bulunamadı; belediyenin sitesi hâlâ 2025 dosyasına bağlantı veriyor.
+- Çıkan: Eski Bostancı pazar yeri, Şehit Orhun Göytan İlkokulu. Eklenen: Raket Tenis Kulübü (alçakta, önerilmez),
+  İhsan Sungu İlkokulu. İkisi de belediyenin haritasında çizili. 11 alanın adı değişti; öbür alanların sınırı aynı.
+- Türk Kadınlar Birliği Parkı'nın yeri haritada adıyla yazmıyor, "tahmin" sayıldı ve önerilmiyor.
+- AFAD'ın iki sayfası bu kez okundu (28.02.2018 ve 19.03.2018 tarihli); uygulamadaki yönergelerle çelişki bulunmadı. AFAD'ın sunucusu ara
+  sertifikasını göndermiyor, bu yüzden bazı araçlar bağlanamıyor.
+
 ## Sırada
 
-- [ ] İBB'nin tsunami raporunun ve AFAD sayfalarının aslıyla karşılaştırma (27.12.2026'da ikisi de açılmıyordu).
-- [ ] AFAD yönergeleri şimdilik Anadolu Ajansı ve Gazete Kadıköy'ün aktardığı metinle karşılaştırıldı.
+- [ ] İBB'nin tsunami raporunun aslı (27.12.2026'da site bağlantıyı kesiyordu). Caddebostan (%23,49) ve Suadiye (%18,93) oranları tek kaynaktan.
+- [ ] Eski (Papyon) kurban pazarı alanı ile Eski Salı Pazarı'nın (DMO) yeri.
 
 ## İnsan gerektirenler
 

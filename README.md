@@ -46,14 +46,19 @@ ancak kişi kutuyu işaretlerse eklenir.
 
 ## Toplanma alanı nasıl öneriliyor
 
-Alanlar, Kadıköy Kaymakamlığının
-[18.10.2021 tarihli listesindendir](https://www.kadikoy.gov.tr/afad-toplanma-alanlari). **Bu listenin bugün geçerli olduğu
-doğrulanmadı;** AFAD'ın güncel kaydı herkese açık bir veri olarak bulunamadı. Listede çoğunun adresi yok. Yerleri
+Alanlar, Kadıköy Belediyesinin afet sitesindeki
+[24.04.2025 tarihli listedendir](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf).
+27.12.2026'da bulunabilen en yeni resmî liste buydu. **Bugün de geçerli olduğu doğrulanmadı;** AFAD'ın güncel kaydı herkese
+açık bir veri olarak bulunamadı. Tarih dosyanın hazırlandığı gündür, belgenin içinde tarih yazmıyor.
+[Kaymakamlığın sitesindeki liste](https://www.kadikoy.gov.tr/afad-toplanma-alanlari) daha eski (18.10.2021) ve biraz farklıdır:
+Eski Bostancı pazar yeri ile Şehit Orhun Göytan İlkokulu yalnızca onda, Raket Tenis Kulübü ile İhsan Sungu İlkokulu yalnızca
+2025 listesinde var. Listede adres yok. Yerleri
 Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.tr) eşleştirildi (`tools/alan_listesi.txt`):
 
-- Haritada 150 alan var. 137'sinin adı iki kaynakta da aynı.
-- 13'ünün adı haritada yok, yeri elemeyle tahmin edildi. 6'sının bugünkü durumu belirsiz (şantiye, yapılaşma,
-  kapalı otopark gibi). Bu 19 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
+- Listede 152 alan var, 150'si haritada. Merdivenköy'deki Eski (Papyon) kurban pazarı alanı ile Eski Salı Pazarı'nın
+  (DMO) yeri bulunamadı. 137'sinin adı iki kaynakta da aynı.
+- 13'ünün adı haritada yok, yeri elemeyle tahmin edildi. 5'inin bugünkü durumu belirsiz (şantiye, yapılaşma,
+  kapalı otopark gibi). Bu 18 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
 
 Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve "Önüm kapalı" için aynıdır:
 
@@ -117,7 +122,7 @@ Dört kat yavaşlatılmış işlemcide 3B görünüm yaklaşık 3,3 saniyede, 2B
 | Veri | Kaynak | Kullanım |
 |---|---|---|
 | Yollar, binalar, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 25.12.2026 | Harita ve yürüme ağı |
-| Toplanma alanları | [Kadıköy Kaymakamlığı](https://www.kadikoy.gov.tr/afad-toplanma-alanlari), 18.10.2021 | `tools/resmi_alanlar.json` |
+| Toplanma alanları | [Kadıköy Belediyesi](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf), 24.04.2025 | `tools/resmi_alanlar.json` |
 | Alanların yeri ve sınırı, parklar | [Kadıköy Belediyesi Açık Veri](https://acikveri.kadikoy.bel.tr), CC BY 3.0 ve 4.0 | `tools/official_areas.py` |
 | Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026 | Uydu görünümü, çatı renkleri |
 | Zemin yüksekliği | Copernicus DEM GLO-30 | Alçak bölge |
