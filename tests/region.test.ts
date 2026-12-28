@@ -162,7 +162,7 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
     }
     expect(none).toBeLessThan(9);
     expect(tried).toBeGreaterThan(80);
-  }, 30000); // yüzlerce ev denenir; yoğun makinede 5 saniyeyi aşabilir
+  });
 
   it('yolu uzak ya da haritada yolu olmayan yerden yol çizmez', () => {
     const lost = [[x0 - 400, y0 - 400], [x1 + 400, y1 + 400], [x0 - 60, y0 + 100]].filter(([x, y]) => nearestEdge(graph, x, y).dist > OFF_ROAD);
