@@ -34,6 +34,9 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
 - AFAD'ın iki sayfası bu kez okundu (28.02.2018 ve 19.03.2018 tarihli); uygulamadaki yönergelerle çelişki bulunmadı. AFAD'ın sunucusu ara
   sertifikasını göndermiyor, bu yüzden bazı araçlar bağlanamıyor.
 
+- 28.12.2026 kontrolünde bulunan hata: Özgecan Aslan Parkı (belediyenin Yeşilçeşme spor alanı) geçişte "park" yapılmıştı, "kapısı kilitli
+  olabilir" uyarısı kalkmış ve öne geçmişti. Türü yeniden spor; sınaması eklendi.
+
 ## Sırada
 
 - [ ] İBB'nin tsunami raporunun aslı (27.12.2026'da site bağlantıyı kesiyordu). Caddebostan (%23,49) ve Suadiye (%18,93) oranları tek kaynaktan.

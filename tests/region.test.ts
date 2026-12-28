@@ -71,6 +71,9 @@ describe('bölgeler', () => {
     // Yarım kalan yürüyüş bu numarayla saklanır; kayarsa kişi başka bir alana yönlendirilir.
     const name = new Map(official.alanlar.map((a) => [a.no, a.ad]));
     expect([1, 48, 78, 153, 154, 155].map((n) => name.get(n))).toEqual(['Akasya Parkı', 'Moda Parkı', 'Özgürlük Parkı', '23 Nisan Parkı', 'Raket Tenis Kulübü', 'İhsan Sungu İlkokulu']);
+    // Ad değişince tür kaybolmasın: "kapısı kilitli olabilir" uyarısı ve seçimdeki payı türe bağlı.
+    const kind = new Map(official.alanlar.map((a) => [a.no, a.tur]));
+    expect([39, 40, 41, 54, 74, 88, 105, 154].map((n) => kind.get(n))).toEqual(Array(8).fill('spor'));
   });
 
   it('kaynak yazısındaki tahmin sayısı veriyle aynıdır', () => {

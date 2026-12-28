@@ -9,6 +9,8 @@
 # 2021 listesine göre: 38 Eski Bostancı pazar yeri ve 45 Şehit Orhun Göytan İlkokulu çıktı; 134, 131 ile aynı okuldu;
 #      154 ve 155 eklendi. Adı değişenler: 4, 14, 17, 18, 47, 88, 142, 148 (yeni adlar park sınırlarında ya da OpenStreetMap'te
 #      aynı yerde yazıyor), 25 (haritada adı yok, eleme), 94 (cami artık yazılmıyor), 113, 130.
+# 80 ile 88 bitişiktir (arası 6 m). OpenStreetMap'te Özgecan Aslan Parkı ikisini de kaplar; belediyenin 2023 listesi 88'e hâlâ
+#      "Yeşilçeşme Sok. Spor Alanı" diyor. 88'de halı saha ve basketbol sahası var, bu yüzden türü spor kalır (kapısı kilitli olabilir).
 1 | 1 | 19 Mayıs | Akasya Parkı | park | 40.97891,29.08689 | ad
 2 | 2 | 19 Mayıs | Ekin Parkı | park | 40.97846,29.09054 | ad
 3 | 3 | 19 Mayıs | Hürriyet Parkı | park | 40.97652,29.09180 | ad
@@ -95,7 +97,7 @@
 85 | 84 | Göztepe | İhsan Kurşunoğlu Anadolu Lisesi | okul | 40.97538,29.06620 | ad
 86 | 85 | Göztepe | İlhami Ahmed Örnekal İlkokulu | okul | 40.97273,29.05805 | ad
 87 | 86 | Göztepe | Mehmet Aydoslu İşitme Engelliler Ortaokulu | okul | 40.97811,29.06797 40.97782,29.06755 | ad
-88 | 87 | Göztepe | Özgecan Aslan Parkı | park | 40.97418,29.05909 | ad
+88 | 87 | Göztepe | Özgecan Aslan Parkı (spor alanı) | spor | 40.97418,29.05909 | ad
 89 | 88 | Hasanpaşa | Yeni Salı Pazarı | meydan | 40.99757,29.05035 | ad
 90 | 89 | Hasanpaşa | Müze Gazhane | meydan | 40.99672,29.04313 | ad
 91 | 90 | Hasanpaşa | Söğütlüçeşme, belediye tarafı | meydan | 40.99245,29.03644 | ad | Listede yeşil alan, ama bugün burada Terminal Kadıköy var. Açık kalan bölümü önceden gidip gör.
