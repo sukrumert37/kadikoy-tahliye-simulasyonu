@@ -11,6 +11,12 @@
 #      aynı yerde yazıyor), 25 (haritada adı yok, eleme), 94 (cami artık yazılmıyor), 113, 130.
 # 80 ile 88 bitişiktir (arası 6 m). OpenStreetMap'te Özgecan Aslan Parkı ikisini de kaplar; belediyenin 2023 listesi 88'e hâlâ
 #      "Yeşilçeşme Sok. Spor Alanı" diyor. 88'de halı saha ve basketbol sahası var, bu yüzden türü spor kalır (kapısı kilitli olabilir).
+#      Açık veri portalındaki park noktası (13.10.2025) Özgecan Aslan'ı 88'in içinde gösterir, ama yazdığı 1045 m² 80'e uyar.
+# 129: belediye haritasında Merdivenköy'de adı eşleşmeyen tek parça (67.600 m²). 2022 ve 2023 listelerinin verdiği Muhtar Kadir
+#      Kuruçay Sokağı'na bitişik. Belediyenin 30.06.2019 toplantı notu kurban satış yerini "Göztepe Kavşağı'nın yanında bulunan boş
+#      arazi" diye anlatır, Diken 70 dönüm der. Nota göre sahibi bir firma: bugün girilip girilmediği bilinmediği için eleme kalır.
+# 130: pazar 2015'te E-5 ile Kurbağalıdere arasındaki Medeniyet Üniversitesi arsasına (eski DMO) taşınacaktı (Gazete Kadıköy).
+#      Belediye haritasında orada işaretli parça yok, arsanın hangi bölümü olduğu bilinmiyor; bu yüzden yeri boş.
 1 | 1 | 19 Mayıs | Akasya Parkı | park | 40.97891,29.08689 | ad
 2 | 2 | 19 Mayıs | Ekin Parkı | park | 40.97846,29.09054 | ad
 3 | 3 | 19 Mayıs | Hürriyet Parkı | park | 40.97652,29.09180 | ad
@@ -137,7 +143,7 @@
 126 | 124 | Merdivenköy | Şahkulu Dergâhı bahçesi | bahçe | 40.98851,29.07485 | eleme
 127 | 125 | Merdivenköy | Göztepe Halil Türkkan Ortaokulu | okul | 40.99348,29.06711 | ad
 128 | 126 | Merdivenköy | Mustafa Saffet Anadolu Lisesi | okul | 40.98897,29.06867 | ad
-129 | 127 | Merdivenköy | Eski (Papyon) kurban pazarı alanı | meydan |  | bulunamadı
+129 | 127 | Merdivenköy | Eski (Papyon) kurban pazarı alanı | meydan | 40.98924,29.07132 | eleme | Boş arsa. Çevrili olabilir, bugün girilip girilmediği doğrulanmadı.
 130 | 128 | Merdivenköy | Eski Salı Pazarı (DMO) | meydan |  | bulunamadı
 131 | 129 | Osmanağa | Gazi Mustafa Kemal Paşa Ortaokulu | okul | 40.99303,29.02985 40.99304,29.02922 | ad
 132 | 130 | Osmanağa | Kuşdili İSPARK otoparkı | meydan | 40.99049,29.03314 | ad

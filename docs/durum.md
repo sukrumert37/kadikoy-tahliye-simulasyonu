@@ -40,7 +40,8 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
 ## Sırada
 
 - [ ] İBB'nin tsunami raporunun aslı (27.12.2026'da site bağlantıyı kesiyordu). Caddebostan (%23,49) ve Suadiye (%18,93) oranları tek kaynaktan.
-- [ ] Eski (Papyon) kurban pazarı alanı ile Eski Salı Pazarı'nın (DMO) yeri.
+- [ ] Eski Salı Pazarı'nın (DMO) kesin yeri. İpucu: E-5 ile Kurbağalıdere arasındaki Medeniyet Üniversitesi arsası.
+- [ ] Eski (Papyon) kurban pazarı alanı 28.12.2026'da elemeyle yerleştirildi (belediyenin 2019 toplantı notu da aynı yeri anlatıyor), "?" ile görünür ve önerilmez. Yerinde bakılmalı.
 
 ## İnsan gerektirenler
 

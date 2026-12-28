@@ -55,10 +55,10 @@ Eski Bostancı pazar yeri ile Şehit Orhun Göytan İlkokulu yalnızca onda, Rak
 2025 listesinde var. Listede adres yok. Yerleri
 Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.tr) eşleştirildi (`tools/alan_listesi.txt`):
 
-- Listede 152 alan var, 150'si haritada. Merdivenköy'deki Eski (Papyon) kurban pazarı alanı ile Eski Salı Pazarı'nın
-  (DMO) yeri bulunamadı. 137'sinin adı iki kaynakta da aynı.
-- 13'ünün adı haritada yok, yeri elemeyle tahmin edildi. 5'inin bugünkü durumu belirsiz (şantiye, yapılaşma,
-  kapalı otopark gibi). Bu 18 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
+- Listede 152 alan var, 151'i haritada. Merdivenköy'deki Eski Salı Pazarı'nın (DMO) yeri kesin bulunamadı: pazar 2015'te
+  E-5 ile Kurbağalıdere arasındaki üniversite arsasına taşınacaktı, ama belediyenin haritasında orada işaretli alan yok. 137'sinin adı iki kaynakta da aynı.
+- 14'ünün adı haritada yok, yeri elemeyle tahmin edildi. 6'sının bugünkü durumu belirsiz (şantiye, yapılaşma,
+  kapalı otopark gibi). Biri ikisine de giriyor. Bu 19 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
 
 Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve "Önüm kapalı" için aynıdır:
 
