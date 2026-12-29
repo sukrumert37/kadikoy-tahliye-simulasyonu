@@ -13,7 +13,8 @@ Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi. Tara
 - **Dene ve öğren:** 1.000 hayalî kişi toplanma alanlarına yürür; yola enkaz bırakınca tahliyenin ne kadar uzadığı
   görülür. Buradaki hiçbir şey gerçek plana karışmaz.
 
-> **Bu bir gösterimdir, resmî tahliye planı değildir ve hiçbir uzman ya da kurum tarafından onaylanmadı.** Görevlilerin
+> **Bu uygulama resmî değildir; belediye, Kaymakamlık ya da AFAD ile bağlantısı yoktur.** Resmî tahliye planının yerine
+> geçmez, hiçbir uzman ya da kurum tarafından onaylanmadı. Alan listesi belediyenin yayımladığı listeden alındı. Görevlilerin
 > ve AFAD'ın söyledikleri her zaman önce gelir. Kendi toplanma alanını
 > [e-Devlet'ten](https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi) doğrula. Acil durumda 112'yi ara.
 

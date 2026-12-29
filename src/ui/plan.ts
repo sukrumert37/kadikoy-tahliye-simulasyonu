@@ -643,7 +643,7 @@ export class PlanPanel {
       best.streets.length ? `Yol: ${best.streets.join(', ')}` : '',
       spare ? `Oraya gidemezsek: ${line(spare)}` : '',
       [best, spare].some((p) => p && this.risky(p.area)) ? 'Dikkat: alçaktaki alanı deniz kabarırsa su basabilir.' : '',
-      `Alan listesi ${this.map.meta.official} tarihli; güncelliğini e-Devlet’ten doğrulayın. Yol otomatik hesaplandı, açık ve güvenli olduğu garanti değil.`,
+      `Alan listesi ${this.map.meta.official} tarihli; güncelliğini e-Devlet’ten doğrulayın. Bu plan resmî değildir. Yol otomatik hesaplandı, açık ve güvenli olduğu garanti değil.`,
       `Harita: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`, 'Acil çağrı: 112',
     ].filter(Boolean).join('\n');
   }
@@ -703,7 +703,7 @@ export class PlanPanel {
         'Deniz ya da dere kenarındaysan uyarı bekleme, yükseğe yürü.',
         'Arama yapma, mesaj yaz. Herkes bölge dışındaki yakınımıza haber versin.',
         `Alan listesi ${this.map.meta.official}, harita ${this.map.meta.date.split('-').reverse().join('.')} tarihli. Güncel olduğu doğrulanmadı: alanı e-Devlet’ten doğrula.`,
-        'Yol otomatik hesaplandı, uzman onayı yok; açık ve güvenli olduğu garanti değildir. Görevliler başka bir yön gösterirse onlara uy. Yolu birlikte yürüyüp dene.'],
+        'Bu plan resmî değildir; belediye, Kaymakamlık ya da AFAD hazırlamadı. Yol otomatik hesaplandı, uzman onayı yok; açık ve güvenli olduğu garanti değildir. Görevliler başka bir yön gösterirse onlara uy. Yolu birlikte yürüyüp dene.'],
     });
   }
 

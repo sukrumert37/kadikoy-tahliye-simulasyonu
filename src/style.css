@@ -38,8 +38,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #nowRow #call { background: none; color: #fff; box-shadow: inset 0 0 0 2px #fff; }
 #go { grid-column: 1 / -1; background: #fff; color: var(--green); }
 #go:hover { background: #e5edea; }
-.walking #go { display: none; }
+.walking #go, .walking #unofficial { display: none; }
 #state { margin: 9px 0 0; font-size: 13px; line-height: 1.3; }
+#unofficial { margin: 4px 0 0; font-size: 13px; line-height: 1.3; }
 #state.off { font-weight: 600; color: #ffd0ad; }
 
 /* tam ekran sorular: iki dokunuşta yola çıkılır, sarsıntı sürerken yalnızca ne yapılacağı görünür */
@@ -291,6 +292,8 @@ a { color: var(--green); }
   #camera { right: 12px; top: 12px; }
 }
 @media (max-width: 384px) {
+  #state, #unofficial { display: inline; } /* sekmeler ilk ekranda kalsın; tam açıklama kaynak bölümünde */
+  #unofficial span { display: none; }
   #map { min-height: 290px; }
   #transport { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: 98px; left: 12px; right: 68px; transform: none; } /* sağdaki düğmelerin yanında kalsın */
   #speeds { border-left: 0; border-top: 1px solid var(--rule); }

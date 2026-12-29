@@ -47,6 +47,9 @@ const CASES = {
     assert.equal(await page.isHidden('#transport'), true);
     assert.match(await text(page, 'state'), /Harita \d\d\.\d\d\.\d{4}, alan listesi 24\.04\.2025 tarihli\. Canlı hasar bilgisi yok/);
     assert.match(await text(page, 'planList'), /24\.04\.2025.+doğrulanmadı/);
+    assert.ok(await onScreen(page, '#unofficial'), 'resmî olmadığı ilk ekranda görünmeli');
+    assert.match(await text(page, 'unofficial'), /^Resmî uygulama değildir\..+AFAD ile bağlantısı yoktur/);
+    assert.match(await text(page, 'source'), /^Bu uygulama resmî değildir/);
   },
 
   async 'sarsıntı sürerken yol gösterilmez; dışarıdaki iki dokunuşta yola çıkar'() {

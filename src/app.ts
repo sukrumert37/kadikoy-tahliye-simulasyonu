@@ -456,7 +456,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
   const m = map.meta;
   const source = $('source');
-  source.textContent = 'Bu bir gösterim, resmî tahliye planı değil. Toplanma alanları ';
+  source.textContent = 'Bu uygulama resmî değildir; belediye, Kaymakamlık ya da AFAD ile bağlantısı yoktur. Resmî tahliye planının yerine geçmez. Toplanma alanları ';
   source.append(link('https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf', `Kadıköy Belediyesinin ${m.official} tarihli listesinden`),
     ' alındı. Bulunan en yeni resmî liste bu, ama bugün de geçerli olduğu doğrulanmadı. ',
     link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', 'Kaymakamlığın sitesindeki liste'), ' daha eski (18.10.2021) ve biraz farklı. Alanların çoğunun yeri ',
