@@ -103,8 +103,9 @@ const CASES = {
     const sea = await page.evaluate(() => { const { bounds: b, origin: o, perDegree: d } = window.__sim.map.meta; return { latitude: o[0] + (b[1] / 10 + 40) / d[1], longitude: o[1] + (b[0] / 10 + 40) / d[0] }; });
     await context.setGeolocation({ ...sea, accuracy: 10 });
     await outside(page);
-    await says(page, 'planResult', /yol yok/);
+    await says(page, 'planResult', /sokaklara uzak/);
     assert.match(await text(page, 'walkWay'), /en yakın açık, geniş yere yürü/i);
+    assert.doesNotMatch(await text(page, 'walkWay'), /kuş uçuşu/, 'denizdekine sokak tarif edilmemeli');
     assert.equal(await page.evaluate(() => window.__sim.plan.walk.plan), null);
   },
 
@@ -173,6 +174,29 @@ const CASES = {
     await page.click('#msgClose');
     await page.click('#walkFine');
     assert.equal(await page.isChecked('#msgPlace'), false, 'her mesajda yeniden sorulmalı');
+  },
+
+  async 'sokağa uzaktayken yol uydurulmaz, en yakın sokak söylenir; yaklaşınca yol gelir'() {
+    const at = { latitude: 40.98799, longitude: 29.0419 }, { page, context, errors } = await open({ geolocation: { ...at, accuracy: 8 } });
+    await ready(page);
+    await outside(page);
+    await says(page, 'walkWay', /En yakın .+ kuş uçuşu 70.m (kuzey|güney|doğu|batı).*da\. Arada duvar olabilir.+Sokağa yaklaşınca yol gösterilir/);
+    assert.equal(await page.evaluate(() => window.__sim.plan.walk.plan), null, 'çizgi çizilmemeli');
+    await page.waitForFunction(({ latitude, longitude }) => { // harita kişinin çevresine yaklaşır: 100 m yandaki yer ekranda belirgin uzaktadır
+      const { map, view } = window.__sim, { origin: o, perDegree: d } = map.meta, x = (longitude - o[1]) * d[0], y = (latitude - o[0]) * d[1];
+      const [a, b] = [view.project(x, y, 0), view.project(x + 100, y, 0)];
+      return Math.abs(b[0] - a[0]) > 0.15 && a[0] > 0 && a[0] < 1 && a[1] > 0 && a[1] < 1;
+    }, at, { timeout: 5000 });
+    if (process.env.RESIM) await page.screenshot({ path: process.env.RESIM });
+    const corner = await page.evaluate(({ latitude, longitude }) => {
+      const { map } = window.__sim, { origin: o, perDegree: d } = map.meta, x = (longitude - o[1]) * d[0] * 10, y = (latitude - o[0]) * d[1] * 10;
+      let best = 0;
+      for (let k = 0; k < map.nodes.length; k += 2) if (Math.hypot(map.nodes[k] - x, map.nodes[k + 1] - y) < Math.hypot(map.nodes[best] - x, map.nodes[best + 1] - y)) best = k;
+      return { latitude: o[0] + map.nodes[best + 1] / 10 / d[1], longitude: o[1] + map.nodes[best] / 10 / d[0] };
+    }, at);
+    await context.setGeolocation({ ...corner, accuracy: 8 });
+    await says(page, 'planResult', /kaldı/);
+    assert.deepEqual(errors, []);
   },
 
   async 'uyarılı alan önerilmez; elle seçilirse uyarısı varışta da görünür'() {

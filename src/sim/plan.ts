@@ -1,5 +1,6 @@
 import { GATE, nearestEdge, NO_WHEELS, PASSAGE, pointAt, STEPS, type Edge, type Graph } from './graph';
 import { computeRouting, exitFrom } from './routing';
+import { insidePolygon } from './random';
 import { inLow } from './terrain';
 import type { AreaData, Blocks, MapData } from './types';
 
@@ -137,6 +138,24 @@ export function planRoute(map: MapData, graph: Graph, x: number, y: number, walk
     if (name >= 0 && len >= 20 && streets[streets.length - 1] !== map.names[name]) streets.push(map.names[name]);
   }
   return { area: r.area[node], meters, seconds: effort / walker.speed, narrow, low, passage, gates, leaving, pts, streets, way };
+}
+
+/** Bundan uzaktaki yol "en yakın sokak" diye söylenmez (m). */
+const FAR_OFF = 250;
+const SIDES = ['doğuda', 'kuzeydoğuda', 'kuzeyde', 'kuzeybatıda', 'batıda', 'güneybatıda', 'güneyde', 'güneydoğuda'];
+
+/**
+ * Sokağa uzak olduğu için yol verilmeyen kişiye haritadaki en yakın yol: adı (yoksa boş), kuş uçuşu uzaklığı ve yönü. Köprü ve
+ * tünel, kapalı işaretlenen ve kişinin geçemeyeceği yol, yüksekteyken de alçak bölgedeki yol söylenmez. Başkası yoksa, nokta
+ * denizdeyse ya da yol FAR_OFF'tan uzaksa null.
+ */
+export function nearestStreet(map: MapData, graph: Graph, x: number, y: number, walker: Walker, blocks: Blocks): { name: string; meters: number; side: string } | null {
+  const wet = inLow(map, x, y), shut = new Set([...blocks.keys()].map((i) => graph.edges[i]));
+  const hit = nearestEdge(graph, x, y, (e) => !(e.mark & PASSAGE) && (walker.stairs || (e.cls !== STEPS && !(e.mark & NO_WHEELS))) && (wet || !e.low) && !shut.has(e));
+  const sea = map.land.length > 0 && !map.land.some((ring) => insidePolygon(ring, x * 10, y * 10));
+  if (hit.edge < 0 || hit.dist > FAR_OFF || sea) return null;
+  const turn = Math.round(Math.atan2(hit.y - y, hit.x - x) / (Math.PI / 4));
+  return { name: map.names[graph.edges[hit.edge].name] ?? '', meters: hit.dist, side: SIDES[(turn + 8) % 8] };
 }
 
 export interface Advice {

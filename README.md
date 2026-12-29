@@ -65,7 +65,7 @@ Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve 
 | Kural | Ne yapar |
 |---|---|
 | Köprü, tünel, alt geçit | Yol bunlardan geçirilmez. Başka yol yoksa yol gösterilmez ve nedeni yazılır |
-| Yolu bilinmeyen yer | En yakın yol 50 m'den uzaksa yol gösterilmez |
+| Yolu bilinmeyen yer | En yakın yol 50 m'den uzaksa yol gösterilmez; karadaysa en yakın sokağın adı, uzaklığı ve yönü yazılır |
 | Alçak bölge | Denizden 12 m'den az yüksekteki alan, ancak başka yer yoksa önerilir. Yüksekteki kişi alçağa indirilmez; mecbursa uyarılır |
 | Dar sokak | İki yandaki bina yıkılınca kapanabilecek sokak daha uzun sayılır |
 | Kapı | Açık olduğu bilinmeyen kapı 150 m uzunmuş gibi sayılır ve yazılır |

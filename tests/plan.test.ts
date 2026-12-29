@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../src/data/merkez.json';
-import { blockIntervals, buildGraph, STEPS } from '../src/sim/graph';
-import { planRoute, WALKERS } from '../src/sim/plan';
+import { blockIntervals, buildGraph, PASSAGE, STEPS } from '../src/sim/graph';
+import { nearestStreet, planRoute, WALKERS } from '../src/sim/plan';
 import { rng } from '../src/sim/random';
 import { Simulation } from '../src/sim/simulation';
 import type { MapData } from '../src/sim/types';
@@ -54,5 +54,43 @@ describe('kişisel yol planı', () => {
     expect(steps.size).toBeGreaterThan(0);
     expect(planRoute(m, g, 0, 5, adult, new Map(), { open: all })!.area).toBe(0);
     expect(planRoute(m, g, 0, 5, wheel, new Map(), { open: all })!.area).toBe(1);
+  });
+});
+
+describe('sokağa uzak yerde en yakın sokak', () => {
+  // Kuzeyde köprü (en yakın), doğuda merdiven, güneyde sokak
+  const map = tinyMap({ nodes: [[-100, 60], [100, 60], [70, -50], [70, 50], [-100, -80], [100, -80]], edges: [[0, 1, 3, 0, PASSAGE], [2, 3, STEPS], [4, 5]], homes: [], areas: [[5]] });
+  map.names = ['Köprü', 'Merdiven', 'Sokak'];
+  map.edges.forEach((e, i) => { e[4] = i; });
+  const g = buildGraph(map), [adult, , wheels] = WALKERS;
+
+  it('adını, uzaklığını ve yönünü verir; köprüyü ve kişinin geçemeyeceği yolu söylemez', () => {
+    expect(nearestStreet(map, g, 0, 0, adult, new Map())).toEqual({ name: 'Merdiven', meters: 70, side: 'doğuda' });
+    expect(nearestStreet(map, g, 0, 0, wheels, new Map())).toEqual({ name: 'Sokak', meters: 80, side: 'güneyde' });
+    expect(nearestStreet(map, g, 0, 0, adult, new Map([[1, [[0, 100]]]]))!.name).toBe('Sokak');
+  });
+
+  it('yüksekteki kişiyi alçak bölgedeki sokağa göndermez', () => {
+    const shore = tinyMap({ nodes: [[-100, -70], [100, -70]], edges: [[0, 1]], homes: [], areas: [[1]] });
+    shore.low = [[[-2000, -2000, 2000, -2000, 2000, -300, -2000, -300]]];
+    const h = buildGraph(shore);
+    expect(nearestStreet(shore, h, 0, 0, adult, new Map())).toBeNull();
+    expect(nearestStreet(shore, h, 0, -35, adult, new Map())!.meters).toBeCloseTo(35, 6);
+  });
+
+  it('denizdeki ya da çok uzaktaki noktaya sokak söylemez', () => {
+    const coast = tinyMap({ nodes: [[0, 0], [0, 100]], edges: [[0, 1]], homes: [], areas: [[1]] }), h = buildGraph(coast);
+    coast.land = [[-1000, -9000, 9000, -9000, 9000, 9000, -1000, 9000]]; // batısı deniz
+    expect(nearestStreet(coast, h, 90, 50, adult, new Map())).not.toBeNull();
+    expect(nearestStreet(coast, h, -120, 50, adult, new Map())).toBeNull();
+    expect(nearestStreet(coast, h, 260, 50, adult, new Map())).toBeNull();
+  });
+
+  it('adı olmayan yolu adsız bildirir, sekiz yönü doğru ayırır', () => {
+    const plain = tinyMap({ nodes: [[0, 0], [0, 10]], edges: [[0, 1]], homes: [], areas: [[1]] }), h = buildGraph(plain);
+    const side = (x: number, y: number) => nearestStreet(plain, h, x, y, adult, new Map())!;
+    expect(side(-80, 5).name).toBe('');
+    expect([[0, -80], [-80, -80], [-80, 5], [-80, 90], [0, 90], [80, 90], [80, 5], [80, -80]].map(([x, y]) => side(x, y).side))
+      .toEqual(['kuzeyde', 'kuzeydoğuda', 'doğuda', 'güneydoğuda', 'güneyde', 'güneybatıda', 'batıda', 'kuzeybatıda']);
   });
 });

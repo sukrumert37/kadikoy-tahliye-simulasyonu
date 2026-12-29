@@ -1,6 +1,6 @@
 import { canKeepScreenOn, keepScreenOn } from './screen';
 import { nearestEdge, NO_WHEELS, pointAt, STEPS, type Edge, type Graph } from '../sim/graph';
-import { advise, doubtful, fenced, planRoute, unsafe, WALKERS, type Advice, type Plan } from '../sim/plan';
+import { advise, doubtful, fenced, nearestStreet, planRoute, unsafe, WALKERS, type Advice, type Plan } from '../sim/plan';
 import { distanceTo, toLine } from '../sim/random';
 import { elevation, inLow } from '../sim/terrain';
 import type { AreaData, Debris, MapData } from '../sim/types';
@@ -11,6 +11,9 @@ import { printSheet } from './sheet';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const meters = (m: number) => `${count(Math.max(10, Math.round(m / 10) * 10))}\u00a0m`;
+/** "En yakın sokak Moda Caddesi, kuş uçuşu 60 m kuzeyde." Aradaki geçiş bilinmediği için yol çizilmez. */
+const toStreet = (s: ReturnType<typeof nearestStreet>) => (s
+  ? `${s.name ? `En yakın sokak ${s.name},` : 'En yakın yol'} kuş uçuşu ${meters(s.meters)} ${s.side}. Arada duvar olabilir, bulunduğun yerin çıkışını kullan.` : '');
 const NOTHING: Advice = { best: null, spare: null, nearest: null, direct: null, why: '' };
 const NOWHERE = new Map<number, [number, number][]>();
 const anywhere = () => true;
@@ -49,6 +52,8 @@ interface Walk {
   plan: Plan | null;
   /** Yol verilmediyse nedeni */
   why: Advice['why'];
+  /** Sokağa uzaksa en yakın sokak */
+  street: string;
   closures: Closure[];
   /** Haritanın en son ortalandığı yer */
   framed: [number, number] | null;
@@ -82,7 +87,7 @@ const YARD: Record<string, string> = { okul: 'okulun bahçesi', 'üniversite': '
 
 /** Yol verilmediğinde söylenecekler: [başlık, açıklama]. */
 const NO_WAY: Record<'far' | 'passage' | 'none', [string, string]> = {
-  far: ['Bu noktanın yakınında yol yok.', 'Haritada en yakın sokak çok uzak, bu yüzden yol gösterilmiyor. Bulunduğun sokağa dokun.'],
+  far: ['Burası haritadaki sokaklara uzak.', 'Haritada en yakın sokak çok uzak, bu yüzden yol gösterilmiyor. Bulunduğun sokağa dokun.'],
   passage: ['Güvenle önerilebilecek bir yol bulunamadı.', 'Buradan toplanma alanına yalnızca köprü, tünel ya da alt geçitle varılıyor. Depremde zarar görmüş olabilirler, bu yüzden yol gösterilmiyor.'],
   none: ['Buradan toplanma alanına yol bulunamadı.', 'Haritada açık bir yol kalmadı.'],
 };
@@ -288,6 +293,7 @@ export class PlanPanel {
     const { home } = this, w = WALKERS[this.walker], asked = this.picked;
     this.advice = home ? advise(this.map, this.graph, home[0], home[1], w, NOWHERE, anywhere, asked) : NOTHING;
     const { best, spare, why } = this.advice, area = best && this.map.areas[best.area];
+    const street = home && why === 'far' ? toStreet(nearestStreet(this.map, this.graph, home[0], home[1], w, NOWHERE)) : '';
     this.chosen = best ? best.area : -1;
     if (asked >= 0 && this.chosen !== asked) {
       this.picked = -1;
@@ -305,7 +311,7 @@ export class PlanPanel {
       $('planWhyHead').hidden = !best;
       $('planAuto').hidden = this.picked < 0;
       this.list('planWhy', best && area ? this.compared(home, best, area).concat(this.facts(best, home)) : []);
-      $('planWay').textContent = best ? `${meters(best.meters)}. ${best.streets.length ? `Geçeceğin yollar: ${best.streets.join(', ')}.` : ''}` : NO_WAY[why || 'none'][1];
+      $('planWay').textContent = best ? `${meters(best.meters)}. ${best.streets.length ? `Geçeceğin yollar: ${best.streets.join(', ')}.` : ''}` : street ? `${street} Yolu görmek için o sokağa dokun.` : NO_WAY[why || 'none'][1];
       $('planSpare').textContent = spare ? `${this.map.areas[spare.area].name}: ${meters(spare.meters)}, ${about(spare.seconds)}.`
         : 'Bu haritada uygun bir yedek bulunamadı. Ailenle yakındaki açık, geniş bir yeri yedek seç.';
       this.list('planSpareWhy', spare ? this.facts(spare, home).filter((r) => r[0] === 'mind') : []);
@@ -385,7 +391,7 @@ export class PlanPanel {
     if (this.walk) this.stopWalk();
     $('message').hidden = true;
     const w: Walk = {
-      watch: 0, clock: 0, guard: 0, at: null, plan: null, why: '', framed: null, arrived: false, within: 0, outside: false, fix: null, seen: 0, hand: false,
+      watch: 0, clock: 0, guard: 0, at: null, plan: null, why: '', street: '', framed: null, arrived: false, within: 0, outside: false, fix: null, seen: 0, hand: false,
       moving: false, early: false, trouble: '',
       target: kept ? this.map.areas.findIndex((a) => a.no === kept.target) : this.chosen,
       closures: kept ? kept.closures.map(([a, b, dir]) => this.closure(a, b, dir)) : [],
@@ -541,11 +547,12 @@ export class PlanPanel {
     const who = WALKERS[this.walker], blocks = closureBlocks(w.closures);
     const [x, y] = standing(this.graph, w.closures, w.at[0], w.at[1], (e: Edge) => who.stairs || (e.cls !== STEPS && !(e.mark & NO_WHEELS)));
     let plan = w.target >= 0 ? planRoute(this.map, this.graph, x, y, who, blocks, { open: (a) => a === w.target, careful: true }) : null;
-    w.why = '';
+    w.why = w.street = '';
     if (!plan) {
       const advice = advise(this.map, this.graph, x, y, who, blocks, anywhere);
       plan = advice.best;
       w.why = advice.why;
+      if (w.why === 'far') w.street = toStreet(nearestStreet(this.map, this.graph, x, y, who, blocks));
       if (plan && w.target >= 0) {
         const bridge = planRoute(this.map, this.graph, x, y, who, blocks, { open: (a) => a === w.target });
         this.say(`${this.map.areas[w.target].name}: ${bridge && bridge.passage ? 'yolu yalnızca köprü, tünel ya da alt geçitten geçiyor, bu yüzden gösterilmiyor' : 'açık yol kalmadı'}. Şimdi ${this.map.areas[plan.area].name} gösteriliyor.`);
@@ -585,6 +592,7 @@ export class PlanPanel {
     const text = w.outside ? (w.moving ? '' : 'Harita yalnızca Kadıköy’ü kapsıyor. En yakın açık, geniş yere yürü; binalardan uzak dur.')
       : !at ? (w.trouble === 'denied' ? 'Konum izni yok ya da bu tarayıcı konum vermiyor. Yolu dokunduğun yerden göstereceğim.' : 'Açık havada birkaç saniye sürebilir. Beklemek istemezsen haritada bulunduğun yere dokun.')
         : w.arrived && area ? (unsafe(area) ? 'Bu alan alçakta. Sarsıntı kuvvetliyse burada bekleme, denizden ve dereden uzağa, yükseğe yürü.' : 'Burada kal, görevlileri dinle. Hasarlı binaya geri dönme.')
+          : !plan && w.street ? `${w.street} ${w.hand ? 'Yolu görmek için o sokağa dokun.' : 'Sokağa yaklaşınca yol gösterilir.'} Çıkamıyorsan açık, geniş bir yerde bekle; binalardan uzak dur.`
           : !plan ? `${NO_WAY[w.why || 'none'][1]} En yakın açık, geniş yere yürü; binalardan uzak dur.`
             : close ? 'Alana yakınsın: tabelasını ve girişini gözünle ara. Kapalıysa haritada başka bir tabelaya dokun.' : now || '';
     if ($('planResult').textContent !== title) $('planResult').textContent = title;

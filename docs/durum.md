@@ -37,6 +37,11 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
 - 28.12.2026 kontrolünde bulunan hata: Özgecan Aslan Parkı (belediyenin Yeşilçeşme spor alanı) geçişte "park" yapılmıştı, "kapısı kilitli
   olabilir" uyarısı kalkmış ve öne geçmişti. Türü yeniden spor; sınaması eklendi.
 
+- 29.12.2026: yol verilemeyen evler incelendi. Uygulamanın o evde açacağı bölgeyle ölçülünce 19.320 evin 222'si (%1,1) haritadaki
+  sokaklara 50 m'den uzak; çoğu kapısı özel sitelerin içinde ya da çevresinde çizili yol yok. Ayrıca denenen 6.300 başlangıcın 22'sinde (%0,35) yol
+  yalnızca köprüden, tünelden geçiyor ya da hiç yok. Yol uydurulmuyor; sokağa uzak yerde en yakın sokağın adı, uzaklığı ve yönü yazılıyor, harita
+  çevreye yaklaşıyor.
+
 ## Sırada
 
 - [ ] İBB'nin tsunami raporunun aslı (27.12.2026'da site bağlantıyı kesiyordu). Caddebostan (%23,49) ve Suadiye (%18,93) oranları tek kaynaktan.

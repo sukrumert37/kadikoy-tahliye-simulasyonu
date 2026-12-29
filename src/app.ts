@@ -99,6 +99,8 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       labels.setHome(home && tab === 'plan' ? home : null, plan.walking ? 'Sen' : 'Evin');
       view?.setRoute(tab === 'plan' && way ? way.pts : null);
       if (tab === 'plan' && way && focus) view?.show(way.pts.concat(map.areas[way.area].c.map((v) => v / 10)));
+      // Yol yoksa çevresi görünür: söylenen sokağı bulabilsin.
+      else if (tab === 'plan' && home && focus) view?.show([home[0] - 150, home[1] - 150, home[0] + 150, home[1] + 150]);
       renderHint();
       renderClosures();
       renderState();
