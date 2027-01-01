@@ -11,6 +11,8 @@ zarar verebilir. Çeviriyi yapan program, çeviriyi onaylayamaz.
 - Sınamalar: `tests/dil.test.mjs` (eksik cümle, kaybolan sayı ya da işaret), `tests/dil.mjs` (iki dil, üç ekran boyu: çevrilmemiş ya da taşan yazı).
   Bunlar çevirinin **doğru** olduğunu göstermez.
 
+Cümle cümle onay tablosu: `docs/ceviri-onay.xlsx`.
+
 ## Okuyana özellikle sorulacaklar
 
 1. Arapça “انخفض، احتمِ، تمسّك” çök, kapan, tutun olarak hemen anlaşılıyor mu? ABD'nin Ready.gov sayfasının Arapçası başka başlıklar kullanıyor.
