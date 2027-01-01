@@ -31,7 +31,7 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
 - Çıkan: Eski Bostancı pazar yeri, Şehit Orhun Göytan İlkokulu. Eklenen: Raket Tenis Kulübü (alçakta, önerilmez),
   İhsan Sungu İlkokulu. İkisi de belediyenin haritasında çizili. 11 alanın adı değişti; öbür alanların sınırı aynı.
 - Türk Kadınlar Birliği Parkı'nın yeri haritada adıyla yazmıyor, "tahmin" sayıldı ve önerilmiyor.
-- AFAD'ın iki sayfası bu kez okundu (28.02.2018 ve 19.03.2018 tarihli); uygulamadaki yönergelerle çelişki bulunmadı. AFAD'ın sunucusu ara
+- AFAD'ın iki sayfası bu kez okundu (28.02.2018 ve 19.03.2018 tarihli); uygulamadaki yönergelerle çelişki bulunmadı (01.01.2027'de eksik olduğu görüldü, aşağıda). AFAD'ın sunucusu ara
   sertifikasını göndermiyor, bu yüzden bazı araçlar bağlanamıyor.
 
 - 28.12.2026 kontrolünde bulunan hata: Özgecan Aslan Parkı (belediyenin Yeşilçeşme spor alanı) geçişte "park" yapılmıştı, "kapısı kilitli
@@ -47,6 +47,10 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
   Bu karşılaştırmada bir hata çıktı ve düzeltildi: yanından yol geçmeyen Öğretmenler Parkı'nın girişi, arkadaki yeni çizilmiş servis yoluna
   kayıyordu. Artık az ötede sokak varsa giriş sokağa bağlanır; sınaması eklendi.
 - 01.01.2027: belediyenin sitesindeki liste yeniden indirildi, 24.04.2025 dosyasıyla bayt bayt aynı. Kaymakamlık hâlâ 2021 listesine bağlantı veriyor.
+
+- 01.01.2027: yönergeler AFAD metniyle cümle cümle karşılaştırıldı, üç eksik bulundu ve düzeltildi. En önemlisi: AFAD, bina, ağaç, direk ya da üst geçit
+  yanındaki araçtan inip açık alana gidilmesini söylüyor; uygulamanın ilk ekranı binadan söz etmeden "içinde bekle" diyordu. Öbürleri: yatakta devrilebilecek eşya varsa
+  güvenli yere geçmek, enkaz altında toz kaldırmamak. Yurt dışı kaynaklar (USGS, Ready.gov) araçta kalmayı öneriyor; uzman dosyasında soruldu.
 
 ## Sırada
 

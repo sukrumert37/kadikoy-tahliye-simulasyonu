@@ -43,7 +43,7 @@ export function emergency(setOff: () => void): Now {
       for (const [k, v] of [['Çök', 'Olduğun yerde dizlerinin üstüne çök.'], ['Kapan', 'Başını ve enseni koru. Yanında sağlam bir masa varsa altına gir.'], ['Tutun', 'Sağlam bir yere tutun, sarsıntı durana kadar bırakma.']]) dl.append(make('dt', k), make('dd', v));
       box.append(dl,
         make('p', 'Koşma. Merdivene, balkona, asansöre gitme.', 'strong'),
-        make('p', 'Dışarıdaysan binadan, duvardan, direkten uzaklaş; çömel, başını koru. Araçtaysan sağa çek, dur, içinde bekle; köprüde, üst geçit ya da tel altında durma.'),
+        make('p', 'Dışarıdaysan binadan, duvardan, direkten uzaklaş; çömel, başını koru. Araçtaysan sağa çek, dur. Çevren açıksa içinde bekle; bina, köprü, ağaç, direk ya da tel yanındaysan anahtarı üstünde bırak, açık yere git.'),
         button('Sarsıntı durdu', () => show('where')));
     } else if (step === 'where') {
       head.textContent = 'Neredesin?';
@@ -63,7 +63,7 @@ export function emergency(setOff: () => void): Now {
       const w = button('', () => { /* whistle bağlar */ });
       box.append(call(), w, make('p', '', 'say'), list([
         'Arama açılmazsa 112’yi tuşlardan çevir. Nerede olduğunu, kaç kişi olduğunuzu söyle.',
-        'Ağzını ve burnunu tozdan koru, ateş yakma.',
+        'Ağzını ve burnunu kapat, toz kaldırma, ateş yakma.',
         'Boruya ya da duvara aralıklarla vur. Sürekli bağırma.']));
       quiet = whistle(w, box.querySelector('.say') as HTMLElement);
     }

@@ -58,6 +58,7 @@ const CASES = {
     await context.setGeolocation({ ...(await place(page, MODA, 260, 150)), accuracy: 12 });
     await page.click('#shake');
     assert.match(await text(page, 'ask'), /Çök.+Kapan.+Tutun.+Koşma/);
+    assert.match(await text(page, 'ask'), /Çevren açıksa içinde bekle; bina, köprü.+anahtarı üstünde bırak/, 'AFAD: bina yanındaki araçta beklenmez');
     for (const step of ['.act', '#go']) if (step === '.act') assert.ok(await onScreen(page, '#ask .act'), 'düğme ekranda');
     assert.equal(await walking(page), false);
     await page.click('text=Sarsıntı durdu >> nth=-1');
