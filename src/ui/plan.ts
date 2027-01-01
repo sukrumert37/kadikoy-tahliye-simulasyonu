@@ -338,7 +338,7 @@ export class PlanPanel {
   /** Evin yerine ve en yakın alana göre karşılaştırma. */
   private compared([x, y]: [number, number], best: Plan, area: AreaData): Reason[] {
     const { nearest, direct } = this.advice, out: Reason[] = [];
-    if (!this.hooks.inDistrict(x, y)) out.push(['mind', 'Burası Kadıköy’ün dışında. Kendi ilçenin alanları bu haritada yok; sana daha yakın olanı e-Devlet’ten öğren.']);
+    if (!this.hooks.inDistrict(x, y)) out.push(['mind', 'Burası Kadıköy’ün ve Ataşehir’in dışında. Kendi ilçenin alanları bu haritada yok; sana daha yakın olanı e-Devlet’ten öğren.']);
     else if (this.toBorder(x, y) < Math.min(best.meters, 500)) out.push(['mind', 'İlçe sınırına yakınsın. Komşu ilçenin daha yakın bir alanı olabilir; onlar bu haritada yok, e-Devlet’ten bak.']);
     if (nearest) {
       const other = this.map.areas[nearest.area], gap = best.meters - nearest.meters;
@@ -368,7 +368,7 @@ export class PlanPanel {
     if (area.note) out.push(['mind', area.note]);
     if (unsafe(area)) out.push(['mind', `Alçakta, denizden yaklaşık ${Math.max(1, Math.round(area.elev))}\u00a0m yüksek. Deniz kabarırsa su basabilir.`]);
     if (YARD[area.kind]) out.push(['mind', `Toplanma yeri ${YARD[area.kind]}. Kapısı kilitli olabilir${this.walk ? '; öyleyse haritada başka bir tabelaya dokun' : ', önceden bak'}.`]);
-    if (area.m2 < 1000) out.push(['mind', `Küçük: yaklaşık ${count(Math.round(area.m2 / 10) * 10)}\u00a0m². Dolu olabilir.`]);
+    if (area.m2 && area.m2 < 1000) out.push(['mind', `Küçük: yaklaşık ${count(Math.round(area.m2 / 10) * 10)}\u00a0m². Dolu olabilir.`]);
     if (plan.leaving) out.push(['mind', 'Yol bir köprü, tünel ya da alt geçitten başlıyor. Sarsıntı durunca önce oradan çık.']);
     if (plan.low >= 20 && !inLow(this.map, from[0], from[1])) out.push(['mind', `Yolun ${meters(plan.low)} kadarı alçak bölgeden geçiyor, daha uygun yol bulunamadı. Orada oyalanma; deniz çekiliyorsa ya da su geliyorsa yükseğe dön.`]);
     if (plan.narrow >= 60) out.push(['mind', `Yolun ${meters(plan.narrow)} kadarı dar sokak. Bina yıkılırsa kapanabilir; binalardan uzak yürü.`]);
@@ -600,7 +600,7 @@ export class PlanPanel {
           : !plan || !area ? NO_WAY[w.why || 'none'][0]
             : old ? `${area.name}: ${ago} önceki konumuna göre ${left}.` : close ? `${area.name} çok yakında.` : `${area.name}: ${left}.`;
     const now = plan && (plan.streets.length ? `Şimdi ${plan.streets[0]}${plan.streets[1] ? `, sonra ${plan.streets[1]}` : ''}.` : 'Turuncu çizgiyi izle.');
-    const text = w.outside ? (w.moving ? '' : 'Harita yalnızca Kadıköy’ü kapsıyor. En yakın açık, geniş yere yürü; binalardan uzak dur.')
+    const text = w.outside ? (w.moving ? '' : 'Harita yalnızca Kadıköy’ü ve Ataşehir’i kapsıyor. En yakın açık, geniş yere yürü; binalardan uzak dur.')
       : !at ? (w.trouble === 'denied' ? 'Konum izni yok ya da bu tarayıcı konum vermiyor. Yolu dokunduğun yerden göstereceğim.' : 'Açık havada birkaç saniye sürebilir. Beklemek istemezsen haritada bulunduğun yere dokun.')
         : w.arrived && area ? (unsafe(area) ? 'Bu alan alçakta. Sarsıntı kuvvetliyse burada bekleme, denizden ve dereden uzağa, yükseğe yürü.' : 'Burada kal, görevlileri dinle. Hasarlı binaya geri dönme.')
           : !plan && w.street ? `${w.street} ${w.hand ? 'Yolu görmek için o sokağa dokun.' : 'Sokağa yaklaşınca yol gösterilir.'} Çıkamıyorsan açık, geniş bir yerde bekle; binalardan uzak dur.`
@@ -637,7 +637,7 @@ export class PlanPanel {
       if (turn !== this.asked) return;
       const place: Place = [coords.latitude, coords.longitude];
       if (coords.accuracy > VAGUE) { this.say(`Konumun ${meters(coords.accuracy)} yanılabilir, bu yüzden işaretlenmedi. Haritada evine dokun.`); return; }
-      if (!this.onMap(place) && !this.hooks.near(place[0], place[1])) { this.say('Şu an haritanın dışındasın. Harita yalnızca Kadıköy’ü kapsıyor.'); return; }
+      if (!this.onMap(place) && !this.hooks.near(place[0], place[1])) { this.say('Şu an haritanın dışındasın. Harita yalnızca Kadıköy’ü ve Ataşehir’i kapsıyor.'); return; }
       this.settle(place);
       if (coords.accuracy > GOOD) this.say(`Konumun yaklaşık ${meters(coords.accuracy)} yanılabilir. İşaret yanlış yerdeyse haritada doğru yere dokun.`);
     }, () => { if (turn === this.asked) this.say('Konum alınamadı. Haritada evine dokun.'); }, { enableHighAccuracy: true, timeout: 15000 });

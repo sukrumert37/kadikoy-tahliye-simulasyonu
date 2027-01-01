@@ -52,7 +52,14 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
   yanındaki araçtan inip açık alana gidilmesini söylüyor; uygulamanın ilk ekranı binadan söz etmeden "içinde bekle" diyordu. Öbürleri: yatakta devrilebilecek eşya varsa
   güvenli yere geçmek, enkaz altında toz kaldırmamak. Yurt dışı kaynaklar (USGS, Ready.gov) araçta kalmayı öneriyor; uzman dosyasında soruldu.
 
+- 01.01.2027, `atasehir` dalı (canlıda değil): Ataşehir eklendi, sekiz yeni bölge. Kadıköy'ün yolları, binaları ve alanları değişmedi; yalnızca sınırdaki dört
+  haritaya Ataşehir'in alanları geldi. Denenen 818 Kadıköy evinin hiçbirinde önerilen alan değişmedi. Denenen 976 Ataşehir evinin 972'sine yol verildi:
+  yarısı 342 m'den, onda dokuzu 676 m'den yakın, en uzağı 1.362 m. 4 ev çizili yola uzak. 379 evde listedeki en yakın alan önerilmiyor; çoğunlukla (244) sınırı
+  bilinmediği için.
+
 ## Sırada
+
+- [ ] Ataşehir: e-Devlet'te birkaç adres sorulup karşılaştırılmalı; belediyeye 60 alanın sınırı ve Park 4'ün yeri sorulmalı; "?" alanlardan yakın olanlara gidilip bakılmalı.
 
 - [ ] İBB'nin tsunami raporunun aslı (27.12.2026'da site bağlantıyı kesiyordu). Caddebostan (%23,49) ve Suadiye (%18,93) oranları tek kaynaktan.
 - [ ] Eski Salı Pazarı'nın (DMO) kesin yeri. İpucu: E-5 ile Kurbağalıdere arasındaki Medeniyet Üniversitesi arsası.

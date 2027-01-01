@@ -19,7 +19,7 @@ from shapely.ops import linemerge, polygonize, unary_union
 from shapely.validation import make_valid
 from ground import Ground
 from official_areas import evacuation_roads
-from regions import REGIONS, Region
+from regions import DISTRICTS, REGIONS, Region
 from sharpen import sharpen
 
 CLASSES = {  # yol türü -> (sınıf, genişlik m)
@@ -39,6 +39,7 @@ GATES = {"gate", "turnstile", "swing_gate", "wicket_gate", "sliding_gate", "full
 # en kötü senaryonun mahalle mahalle su basma oranlarının hepsini karşılayan en küçük sınır; 10 m ikisinde az kalıyordu.
 LOW = 12
 REACH = 0.72  # yıkılan binanın enkazı sokağa yüksekliğinin bu kadarı yayılır (Elbistan 2023, doi.org/10.3390/su17031254)
+MARK = 12  # m, sınırı bilinmeyen alanın işareti
 FOOD = {"restaurant", "cafe", "bar", "pub", "fast_food", "pharmacy", "bank", "ice_cream"}
 LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtlarından
     ("Boğa Heykeli", 40.99049, 29.02921), ("Kadıköy İskelesi", 40.99312, 29.02264), ("Haldun Taner Sahnesi", 40.99188, 29.02303),
@@ -49,7 +50,12 @@ LANDMARKS = [  # haritada yön bulduran yerler; konumlar aynı adlı OSM kayıtl
     ("Kozyatağı Metro", 40.97539, 29.09968), ("Bostancı Metro", 40.96469, 29.10538), ("Sahrayıcedit Metro", 40.98006, 29.07699),
     ("Feneryolu İstasyonu", 40.97880, 29.04883), ("Göztepe İstasyonu", 40.97921, 29.06263), ("Erenköy İstasyonu", 40.97167, 29.07638),
     ("Suadiye İstasyonu", 40.96048, 29.08441), ("Bostancı İstasyonu", 40.95393, 29.09490), ("Bostancı İskelesi", 40.95180, 29.09422),
-    ("Oyuncak Müzesi", 40.97595, 29.07071), ("Kozzy", 40.96933, 29.09181), ("Optimum", 40.98873, 29.08576)]
+    ("Oyuncak Müzesi", 40.97595, 29.07071), ("Kozzy", 40.96933, 29.09181), ("Optimum", 40.98873, 29.08576),
+    ("Ataşehir Belediyesi", 40.99740, 29.10051), ("Cumhuriyet Meydanı", 40.99405, 29.10879), ("Ülker Spor Salonu", 40.99291, 29.10485),
+    ("Ataşehir Metro", 40.99051, 29.10417), ("Finans Merkezi Metro", 40.99929, 29.11083), ("Küçükbakkalköy Metro", 40.97893, 29.11187),
+    ("İçerenköy Metro", 40.97896, 29.12621), ("Kayışdağı Metro", 40.98469, 29.13774), ("Mevlana Metro", 40.99216, 29.15338),
+    ("İçerenköy Meydanı", 40.96883, 29.11513), ("Yeditepe Üniversitesi", 40.97162, 29.15124), ("Brandium", 40.98265, 29.13242),
+    ("Emaar Square", 41.00310, 29.07086)]
 HOSPITAL, FIRE = 2, 3
 SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, HOSPITAL), ("Florence Nightingale Hastanesi", 40.98166, 29.04153, HOSPITAL),
             ("Çağıner Hastanesi", 40.99615, 29.04508, HOSPITAL), ("Göztepe Şehir Hastanesi", 40.98634, 29.05685, HOSPITAL),
@@ -57,7 +63,12 @@ SERVICES = [("Medicana Hastanesi", 40.98547, 29.03785, HOSPITAL), ("Florence Nig
             ("Sultan Abdülhamid Han Hastanesi", 41.00119, 29.02100, HOSPITAL), ("Medical Park Göztepe", 40.98996, 29.07739, HOSPITAL),
             ("Acıbadem Kozyatağı Hastanesi", 40.97668, 29.09307, HOSPITAL), ("Central Hospital", 40.96591, 29.10021, HOSPITAL),
             ("Yeditepe Üniversitesi Hastanesi", 40.96889, 29.10353, HOSPITAL),
-            ("Kadıköy İtfaiyesi", 40.99143, 29.03364, FIRE), ("Erenköy İtfaiyesi", 40.97646, 29.06848, FIRE)]
+            ("Kadıköy İtfaiyesi", 40.99143, 29.03364, FIRE), ("Erenköy İtfaiyesi", 40.97646, 29.06848, FIRE),
+            # Ataşehir: yalnızca OpenStreetMap'te acil servisi var diye işaretli olanlar
+            ("Fatih Sultan Mehmet Hastanesi", 40.97095, 29.10510, HOSPITAL), ("Acıbadem Ataşehir Hastanesi", 40.99443, 29.12704, HOSPITAL),
+            ("Memorial Ataşehir Hastanesi", 40.98425, 29.10697, HOSPITAL), ("Avicenna Hastanesi", 40.97929, 29.10858, HOSPITAL),
+            ("Bayındır İçerenköy Hastanesi", 40.96693, 29.11061, HOSPITAL), ("Özel Ataşehir Hastanesi", 40.98612, 29.17563, HOSPITAL),
+            ("Ataşehir İtfaiyesi", 40.97931, 29.14710, FIRE), ("Ünalan İtfaiyesi", 41.00176, 29.07226, FIRE)]
 FLAT, TILED, DOME = 0, 1, 2  # çatı türü
 WINDOWS, BLIND, HIDDEN, SHOP = "0123"  # duvar türü
 
@@ -291,19 +302,26 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     ground = Ground(dem, list(zip(shapes, heights)), land, frame, R.earth)
     low = ground.low(LOW).intersection(land)
     low = low.buffer(8).buffer(-8).intersection(land)
-    official = json.loads((pathlib.Path(__file__).parent / "resmi_alanlar.json").read_text())
+    lists = {d: json.loads((pathlib.Path(__file__).parent / f).read_text()) for d, f in DISTRICTS.items()}
     works = [g for nd, t in ways.values() if t.get("landuse") == "construction" and (g := poly(nd))]
     npos = {k: Point(P[i]) for i, k in ids.items()}
     streets = {k for e in edges if e[2] != CLASSES["service"][0] for k in e[:2]}
-    aout, away, placed = [], [], []
-    for a in official["alanlar"]:
-        g = unary_union([Polygon([xy(p) for p in rings[0]], [[xy(p) for p in r] for r in rings[1:]]).buffer(0) for rings in a["sinir"]])
+    # İki ilçede de olan adların sonradan gelenine ilçesi eklenir: "Özgürlük Parkı" hangisi, belli olsun.
+    named, again = set(), set()
+    for v in lists.values(): again |= (here := {a["ad"] for a in v["alanlar"]}) & named; named |= here
+    first = next(iter(lists))
+    aout, away, placed, used = [], [], [], []
+    for home, a in ((d, a) for d, v in lists.items() for a in v["alanlar"]):
+        name = a["ad"] if home == first or a["ad"] not in again else f'{a["ad"]} ({home})'
+        # Sınırı bilinmeyen alan, belediyenin verdiği noktanın çevresinde küçük bir işarettir; büyüklüğü de bilinmez (m2: 0).
+        g = unary_union([Polygon([xy(p) for p in rings[0]], [[xy(p) for p in r] for r in rings[1:]]).buffer(0) for rings in a["sinir"]]) \
+            if a["sinir"] else Point(xy(a["igne"])).buffer(MARK)
         # Listede iki mahallede ayrı numarayla yazılan aynı yer bir kez alınır: yoksa yedek diye aynı okul gösterilirdi.
         if any(g.intersection(q).area > .5 * min(g.area, q.area) for q in placed): continue
         placed.append(g)
         part = g.intersection(frame)
         if part.area < .6 * g.area and part.area < 5000:
-            if g.distance(frame) < 1500 and a["dayanak"] == "ad" and "uyari" not in a: away.append([a["ad"], *dm([g.centroid.coords[0]])])
+            if g.distance(frame) < 1500 and a["dayanak"] != "eleme" and "uyari" not in a: away.append([name, *dm([g.centroid.coords[0]])])
             continue
         near = part.buffer(12)
         src_nodes = [k for k, p in npos.items() if near.contains(p)]
@@ -315,7 +333,8 @@ def main(region, src, photo, dem, roads_map, out, sharp):
             src_nodes = [street if npos[street].distance(part) < npos[closest].distance(part) + 60 else closest]
         c = max(getattr(part, "geoms", [part]), key=lambda q: q.area).representative_point()
         built = unary_union([shapes[j] for j in tree.query(part)]).intersection(part).area
-        aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),
+        if home not in used: used.append(home)
+        aout.append({"name": name, "no": a["no"], "kind": a["tur"], "m2": round(g.area - built) if a["sinir"] else 0,
                      "coastal": g.distance(main_coast) < 50, "elev": (elev := ground.under(part)), "low": elev < LOW or low.intersection(part).area > .3 * part.area,
                      **({"note": a["uyari"]} if "uyari" in a else {}), **({"guess": 1} if a["dayanak"] == "eleme" else {}),
                      "c": dm([(c.x, c.y)]), "src": src_nodes, "polys": sorted(clipped(part, 0.5), key=lambda q: -Polygon([(q[k], q[k + 1]) for k in range(0, len(q), 2)]).area)})
@@ -323,11 +342,15 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         if busy > .1 * g.area: print("DİKKAT, şantiye:", a["ad"], round(busy / g.area, 2))
 
     # --- ilçe sınırı: resmî liste yalnızca bu çizginin içini kapsar ---
-    border = next(m for m, t in rels.values() if t.get("boundary") == "administrative" and t.get("admin_level") == "6" and t.get("name") == "Kadıköy")
-    lines = [LineString([P[i] for i in ways[r][0] if i in P]) for kind, r, _ in border if kind == "way" and r in ways and sum(i in P for i in ways[r][0]) > 1]
-    district = max(polygonize(unary_union(lines)), key=lambda q: q.area)
+    covered = []
+    for d in DISTRICTS:
+        border = next((m for m, t in rels.values() if t.get("boundary") == "administrative" and t.get("admin_level") == "6" and t.get("name") == d), [])
+        lines = [LineString([P[i] for i in ways[r][0] if i in P]) for kind, r, _ in border if kind == "way" and r in ways and sum(i in P for i in ways[r][0]) > 1]
+        covered += [max(polygonize(unary_union(lines)), key=lambda q: q.area)]
+    # Komşu iki ilçenin ortak çizgisi sınır sayılmaz: iki yanındaki alanlar da bu haritadadır.
+    district = unary_union(covered)
 
-    edge = district.exterior.intersection(frame.intersection(land)).difference(main_coast.buffer(60))
+    edge = unary_union([q.exterior for q in getattr(district, "geoms", [district])]).intersection(frame.intersection(land)).difference(main_coast.buffer(60))
     border_lines = [dm(q.simplify(2).coords) for q in getattr(linemerge(edge) if edge.geom_type == "MultiLineString" else edge, "geoms", [edge]) if q.geom_type == "LineString" and q.length > 40]
 
     # --- belediyenin haritasındaki tahliye yolları ---
@@ -408,7 +431,9 @@ def main(region, src, photo, dem, roads_map, out, sharp):
         if inside(xy((la, lo))): places.append([name, *dm([xy((la, lo))]), *(kind or [1])])
     npts = [0] * (2 * len(ids))
     for i, k in ids.items(): npts[2 * k], npts[2 * k + 1] = (round(v * 10) for v in P[i])
-    data = {"meta": {"region": region, "place": R.name, "date": latest[:10], "official": official["tarih"], "bounds": dm([(x0, y0), (x1, y1)]), "origin": [R.lat, R.lon], "perDegree": [round(R.kx, 1), round(R.ky, 1)],
+    # Haritada iki ilçenin alanı varsa iki listenin de tarihi yazılır.
+    dates = " ve ".join(lists[d]["tarih"] + (f" ({d})" if len(used) > 1 else "") for d in used)
+    data = {"meta": {"region": region, "place": R.name, "date": latest[:10], "official": dates, "bounds": dm([(x0, y0), (x1, y1)]), "origin": [R.lat, R.lon], "perDegree": [round(R.kx, 1), round(R.ky, 1)],
                      "buildings": len(blds), "buildingsWithLevels": tagged},
             "names": names, "nodes": npts, "edges": edges, "buildings": blds,
             "land": clipped(land, 0.6), "greens": greens, "water": water,

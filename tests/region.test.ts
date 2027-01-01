@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import list from '../src/data/bolgeler.json';
 import areaList from '../tools/alan_listesi.txt?raw';
+import atasehirList from '../tools/alan_listesi_atasehir.txt?raw';
 import official from '../tools/resmi_alanlar.json';
-import appSource from '../src/app.ts?raw';
+import atasehir from '../tools/resmi_alanlar_atasehir.json';
 import { buildGraph, nearestEdge, NO_WHEELS, PASSAGE, STEPS } from '../src/sim/graph';
 import { advise, APART, doubtful, OFF_ROAD, planRoute, unsafe, WALKERS } from '../src/sim/plan';
 import { insidePolygon, rng } from '../src/sim/random';
-import { bestRegion, betterRegion, margin, quarterAt, type Quarter, type Region } from '../src/sim/region';
+import { bestRegion, betterRegion, margin, quarterAt, reach, type Quarter, type Region } from '../src/sim/region';
 import { elevation, inLow } from '../src/sim/terrain';
 import type { MapData } from '../src/sim/types';
 
@@ -14,6 +15,11 @@ const regions = list.regions as Region[], quarters = list.quarters as unknown as
 const raw = import.meta.glob<{ default: unknown }>('../src/data/*.json', { eager: true });
 const maps = regions.map((r) => raw[`../src/data/${r.id}.json`].default as MapData);
 const adult = WALKERS[0];
+const kadikoyNames = new Set(official.alanlar.map((a) => a.ad));
+interface Listed { ad: string; uyari?: string; dayanak: string; sinir: number[][][][] }
+/** İki ilçenin resmî alanları, programın numarasıyla. Kadıköy'de de olan adın yanına ilçesi yazılır. */
+const listed = new Map<number, Listed>((official.alanlar as unknown as (Listed & { no: number })[]).map((a) => [a.no, a] as [number, Listed])
+  .concat((atasehir.alanlar as unknown as (Listed & { no: number })[]).map((a) => [a.no, { ...a, ad: kadikoyNames.has(a.ad) ? `${a.ad} (Ataşehir)` : a.ad }] as [number, Listed])));
 const LOW = 12; // m, tools/build_data.py ile aynı
 
 describe('bölgeler', () => {
@@ -21,13 +27,15 @@ describe('bölgeler', () => {
     expect(bestRegion(regions, 40.9852, 29.0268)!.id).toBe('merkez'); // Moda
     expect(bestRegion(regions, 40.9594, 29.0999)!.id).toBe('bostanci');
     expect(bestRegion(regions, 41.0045, 29.0344)!.id).toBe('kosuyolu');
+    expect(bestRegion(regions, 40.9905, 29.1244)!.id).toBe('ataturk');
+    expect(bestRegion(regions, 40.9835, 29.1850)!.id).toBe('ferhatpasa');
     expect(bestRegion(regions, 41.2, 29.5)).toBeNull();
   });
 
   it('kenara yaklaşınca geçer, geçtikten sonra geri dönmez', () => {
     const r = rng(5);
-    for (let k = 0; k < 4000; k++) {
-      const lat = 40.95 + r() * 0.065, lon = 29.016 + r() * 0.095, open = regions[Math.floor(r() * regions.length)];
+    for (let k = 0; k < 8000; k++) {
+      const lat = 40.95 + r() * 0.065, lon = 29.016 + r() * 0.195, open = regions[Math.floor(r() * regions.length)];
       const to = betterRegion(regions, open, lat, lon);
       if (!to) continue;
       expect(margin(to, lat, lon)).toBeGreaterThan(margin(open, lat, lon) + 100);
@@ -39,18 +47,27 @@ describe('bölgeler', () => {
     const r = rng(8);
     let tried = 0, tight = 0;
     while (tried < 3000) {
-      const lat = 40.949 + r() * 0.067, lon = 29.017 + r() * 0.097;
+      const lat = 40.949 + r() * 0.067, lon = 29.017 + r() * 0.192;
       if (!quarterAt(quarters, lat, lon)) continue;
       tried++;
       const best = bestRegion(regions, lat, lon);
       expect(best, `${lat},${lon}`).not.toBeNull();
       if (margin(best!, lat, lon) < 350) tight++;
     }
-    expect(tight / tried).toBeLessThan(0.06); // yalnızca ilçenin uçları ve kıyısı
+    expect(tight / tried).toBeLessThan(0.06); // yalnızca ilçelerin uçları ve kıyısı
   });
 
-  it('21 mahalle vardır; hepsinin ortası kendi sınırındadır', () => {
-    expect(quarters.length).toBe(21);
+  it('internetsiz kullanım için ilçenin bütün bölgeleri ve değen komşular saklanır', () => {
+    const ids = (id: string) => reach(regions, regions.find((r) => r.id === id)!).map((r) => r.id);
+    expect(ids('merkez')).toEqual(['merkez', 'kosuyolu', 'goztepe', 'fenerbahce', 'sahrayicedit', 'erenkoy', 'bostanci']);
+    for (const r of regions) for (const s of regions) if (s.district === r.district) expect(ids(r.id)).toContain(s.id);
+    expect(ids('bostanci')).toContain('icerenkoy');
+    expect(ids('ornek')).toContain('goztepe');
+  });
+
+  it('Kadıköy’ün 21, Ataşehir’in 17 mahallesi vardır; hepsinin ortası kendi sınırındadır', () => {
+    expect([0, 1].map((d) => quarters.filter((q) => q[4] === d).length)).toEqual([21, 17]);
+    expect(new Set(quarters.map((q) => q[0])).size).toBe(38);
     for (const [name, lat, lon] of quarters) expect(quarterAt(quarters, lat, lon)![0]).toBe(name);
   });
 
@@ -80,7 +97,9 @@ describe('bölgeler', () => {
 
   it('yeri bilinen her resmî alan en az bir bölgede vardır', () => {
     const shown = new Set(maps.flatMap((m) => m.areas.map((a) => a.no)));
-    expect(official.alanlar.filter((a) => !shown.has(a.no)).map((a) => a.ad)).toEqual([]);
+    // 1052'nin noktası 1047 numaralı okulun bahçesinde: aynı yere ikinci tabela konmaz.
+    expect([...listed].filter(([no]) => !shown.has(no)).map(([no]) => no)).toEqual([1052]);
+    expect(shown.has(1047)).toBe(true);
   });
 
   it('belediyenin 24.04.2025 listesinin 152 sırası da vardır; çıkan alanlar gösterilmez, numaralar kaymaz', () => {
@@ -89,7 +108,8 @@ describe('bölgeler', () => {
     expect(new Set(rows.map((r) => r[0])).size).toBe(152);
     expect(official.alanlar.length + official.yeri_bulunamayan.length).toBe(152);
     for (const map of maps) {
-      expect(map.meta.official).toBe('24.04.2025');
+      const two = map.areas.some((a) => a.no > 1000), one = map.areas.some((a) => a.no < 1000);
+      expect(map.meta.official).toBe(two && one ? '24.04.2025 (Kadıköy) ve 13.08.2026 (Ataşehir)' : two ? '13.08.2026' : '24.04.2025');
       for (const a of map.areas) expect([38, 45, 134]).not.toContain(a.no); // listeden çıkanlar
     }
     // Yarım kalan yürüyüş bu numarayla saklanır; kayarsa kişi başka bir alana yönlendirilir.
@@ -100,13 +120,38 @@ describe('bölgeler', () => {
     expect([39, 40, 41, 54, 74, 88, 105, 154].map((n) => kind.get(n))).toEqual(Array(8).fill('spor'));
   });
 
-  it('kaynak yazısındaki tahmin sayısı veriyle aynıdır', () => {
-    expect(appSource).toContain(`${official.alanlar.filter((a) => a.dayanak !== 'ad').length} alanın yeri adıyla bulunamadı`);
+  it('Ataşehir’in 13.08.2026 listesinin 154 sırası da vardır; numaralar Kadıköy ile çakışmaz', () => {
+    const rows = atasehirList.split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split('|').map((w) => w.trim()));
+    // 12, 13 ve 14. sıra haritada tek park; 1155 yalnızca belediyenin sayfasında var
+    expect(rows.map((r) => +r[1]).filter(Boolean)).toEqual(Array.from({ length: 154 }, (_, i) => i + 1).filter((n) => n !== 13 && n !== 14));
+    for (const r of rows) expect(+r[0]).toBe(r[1] === '-' ? 1155 : 1000 + +r[1]);
+    expect(atasehir.alanlar.length + atasehir.yeri_bulunamayan.length).toBe(rows.length);
+    expect(atasehir.yeri_bulunamayan.map((a) => a.no)).toEqual([1026]);
+    expect(Math.max(...official.alanlar.map((a) => a.no))).toBeLessThan(1000);
+  });
+
+  it('sınırı bilinmeyen alan büyüklüğü varmış gibi gösterilmez, önerilmez', () => {
+    let points = 0;
+    for (const m of maps) for (const a of m.areas) {
+      if (listed.get(a.no)!.sinir.length) { expect(a.m2, a.name).toBeGreaterThan(80); continue; }
+      points++;
+      expect([a.m2, doubtful(a), /^Sınırı bilinmiyor/.test(a.note!)], a.name).toEqual([0, true, true]);
+    }
+    expect(points).toBeGreaterThan(60);
+  });
+
+  it('sayfadaki ilçe bilgisi listelerle aynıdır', () => {
+    for (const [d, file] of [[list.districts[0], official], [list.districts[1], atasehir]] as const) {
+      const all = file.alanlar as unknown as Listed[];
+      expect(d).toMatchObject({ date: file.tarih, url: file.adres, areas: all.length, points: all.filter((a) => !a.sinir.length).length });
+    }
+    expect(list.districts[0].guessed).toBe(official.alanlar.filter((a) => a.dayanak !== 'ad').length);
+    expect(list.districts[1].guessed).toBe(0);
   });
 });
 
 describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası', (id, region, map) => {
-  const graph = buildGraph(map), listed = new Map(official.alanlar.map((a) => [a.no, a as { ad: string; uyari?: string; dayanak: string }]));
+  const graph = buildGraph(map);
   const [x0, y0, x1, y1] = map.meta.bounds.map((v) => v / 10);
 
   it('çerçevesi bölge tanımıyla aynıdır, (0,0) ortasıdır', () => {
@@ -125,7 +170,7 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
       expect(Math.abs(map.nodes[k])).toBeLessThan(x1 * 10 + 2500);
       expect(Math.abs(map.nodes[k + 1])).toBeLessThan(y1 * 10 + 2500);
     }
-    for (const b of map.buildings) if (!(b[0] >= 15 && b[0] < 2000 && b[1] >= 10 && b[3].length >= 6 && b[7].length === b[3].length / 2)) throw new Error(`bina ${b[3].slice(0, 2)}: ${b[0]} ${b[1]}`);
+    for (const b of map.buildings) if (!(b[0] >= 15 && b[0] < 2200 && b[1] >= 10 && b[3].length >= 6 && b[7].length === b[3].length / 2)) throw new Error(`bina ${b[3].slice(0, 2)}: ${b[0]} ${b[1]}`);
     for (const i of map.evac) expect(i).toBeLessThan(map.edges.length);
     for (const n of map.edges) expect(Math.max(n[0], n[1])).toBeLessThan(map.nodes.length / 2);
   });
@@ -134,9 +179,8 @@ describe.each(regions.map((r, i) => [r.id, r, maps[i]] as const))('%s haritası'
     expect(new Set(map.areas.map((a) => a.no)).size).toBe(map.areas.length);
     const home = map.buildings.reduce((a, b) => (Math.hypot(b[3][0], b[3][1]) < Math.hypot(a[3][0], a[3][1]) ? b : a))[3];
     map.areas.forEach((a, i) => {
-      expect([a.name, a.note, !!a.guess]).toEqual([listed.get(a.no)!.ad, listed.get(a.no)!.uyari, listed.get(a.no)!.dayanak !== 'ad']);
+      expect([a.name, a.note, !!a.guess]).toEqual([listed.get(a.no)!.ad, listed.get(a.no)!.uyari, a.no < 1000 && listed.get(a.no)!.dayanak !== 'ad']);
       expect(insidePolygon(a.polys[0], a.c[0], a.c[1])).toBe(true);
-      expect(a.m2, a.name).toBeGreaterThan(80);
       expect(a.src.length).toBeGreaterThan(0);
       if (a.elev < LOW) expect(a.low, `${a.name} ${a.elev} m`).toBe(true);
       expect(planRoute(map, graph, home[0] / 10, home[1] / 10, adult, new Map(), { open: (k) => k === i }), a.name).not.toBeNull();
@@ -199,7 +243,7 @@ describe('alçak bölge', () => {
   const dry = (m: MapData, x: number, y: number) => m.land.some((p) => insidePolygon(p, x * 10, y * 10));
   /** İlçenin her 80 metresi: [enlem, boylam, o noktayı gösteren bölgelerin sonuçları] */
   const spots: { lat: number; lon: number; seen: { id: string; low: boolean; z: number }[] }[] = [];
-  for (let lat = 40.9495; lat < 41.013; lat += 0.00072) for (let lon = 29.0175; lon < 29.112; lon += 0.00095) {
+  for (let lat = 40.9495; lat < 41.013; lat += 0.00072) for (let lon = 29.0175; lon < 29.207; lon += 0.00095) {
     const seen = maps.map((m) => ({ m, x: (lon - m.meta.origin[1]) * m.meta.perDegree[0], y: (lat - m.meta.origin[0]) * m.meta.perDegree[1] }))
       .filter(({ m, x, y }) => Math.abs(x) < m.meta.bounds[2] / 10 - 30 && Math.abs(y) < m.meta.bounds[3] / 10 - 30 && dry(m, x, y))
       .map(({ m, x, y }) => ({ id: m.meta.region, low: inLow(m, x, y), z: elevation(m, x, y) }));
@@ -222,7 +266,7 @@ describe('alçak bölge', () => {
       const other = first.get(a.no);
       if (!other) { first.set(a.no, a); continue; }
       expect(a.low, `${a.name}: ${a.elev} m ve ${other.elev} m`).toBe(other.low);
-      if (a.m2 === other.m2) expect(Math.abs(a.elev - other.elev), a.name).toBeLessThan(1); // çerçevenin kestiği alanda görünen parça farklıdır
+      if (a.m2 === other.m2) expect(Math.abs(a.elev - other.elev), a.name).toBeLessThan(a.m2 && a.elev < 40 ? 1 : 2); // yüksek ve dik yerde, ya da yalnızca noktası bilinen alanda ızgara farkı // çerçevenin kestiği alanda görünen parça farklıdır
     }
   });
 

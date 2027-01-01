@@ -2,7 +2,7 @@ import { FlatView } from './render/flat';
 import { LOW_COLOR, type Look, type MapView } from './render/view';
 import { nearestEdge } from './sim/graph';
 import { insidePolygon, rng } from './sim/random';
-import { bestRegion, betterRegion, quarterAt, type Quarter, type Region } from './sim/region';
+import { bestRegion, betterRegion, quarterAt, type District, type Quarter, type Region } from './sim/region';
 import { NARROW } from './sim/plan';
 import { arrivalAt, Simulation } from './sim/simulation';
 import type { Debris, MapData } from './sim/types';
@@ -39,7 +39,7 @@ export interface Saved {
   note?: string;
 }
 export interface Shell {
-  region: Region; regions: Region[]; quarters: Quarter[];
+  region: Region; regions: Region[]; districts: District[]; quarters: Quarter[];
   /** Başka bölgenin haritasını açar; indirilemezse false. */
   travel(to: Region, change: Saved): Promise<boolean>;
 }
@@ -76,7 +76,11 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     });
   }
   const quarter = $<HTMLSelectElement>('quarter');
-  for (const [name] of shell.quarters) quarter.append(Object.assign(document.createElement('option'), { value: name, textContent: name }));
+  shell.districts.forEach((d, i) => {
+    const group = Object.assign(document.createElement('optgroup'), { label: d.name });
+    for (const q of shell.quarters) if (q[4] === i) group.append(Object.assign(document.createElement('option'), { value: q[0], textContent: q[0] }));
+    quarter.append(group);
+  });
   quarter.value = shell.quarters.some((q) => q[0] === memory.get('mahalle')) ? memory.get('mahalle')! : '';
   quarter.onchange = () => {
     const [name, lat, lon] = shell.quarters.find((q) => q[0] === quarter.value)!, to = bestRegion(shell.regions, lat, lon)!;
@@ -166,19 +170,25 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   const evacClass = sim.graph.edges.map(() => -1);
   for (const i of map.evac) evacClass[i] = 0;
   const timeClass = (sec: number) => (sec === Infinity ? 4 : sec < 180 ? 0 : sec < 360 ? 1 : sec < 600 ? 2 : 3);
+  /** Katmanın açıklaması, bu haritada gerçekten bulunana göre. Ataşehir’deki yollar Kadıköy Belediyesinin haritasında göründüğü kadardır. */
+  const steps = (id: Layer): [string, string][] => {
+    if (id === 'low' && !map.low.length) return [[LOW_COLOR, 'Bu haritada denizden 12 m’den az yüksek yer yok']];
+    if (id !== 'evac' || !shell.region.district) return LAYERS[id].steps;
+    return [[LAYERS.evac.steps[0][0], map.evac.length ? 'Kadıköy Belediyesinin haritasından yaklaşık okundu; Ataşehir’de eksik olabilir. Arabayla çıkma, ambulansa yol bırak' : 'Bu bölge için resmî yardım yolu haritası bulunamadı, çizgi yok']];
+  };
   function renderLayer(): void {
     // Öneri alçak bölgeden kaçındığı için plan sekmesinde o bölge hep görünür.
     // "Yürüme süresi" denemedeki enkaza göre hesaplandığı için yalnızca deneme sekmesinde görünür.
-    const shown = (tab === 'sim' || layer !== 'time' ? layer : null) ?? (tab === 'plan' || (tab === 'sim' && lowland.some((i) => closed.has(i))) ? 'low' : null);
+    const shown = (tab === 'sim' || layer !== 'time' ? layer : null) ?? ((tab === 'plan' && map.low.length) || (tab === 'sim' && lowland.some((i) => closed.has(i))) ? 'low' : null);
     view?.setLow(shown === 'low');
     view?.setRoads(shown === 'time' ? sim.graph.edges.map((_, i) => timeClass(sim.walkFrom(i))) : shown === 'risk' ? riskClass : shown === 'evac' ? evacClass : null,
-      shown ? LAYERS[shown].steps.map((s) => s[0]) : []);
+      shown ? steps(shown).map((s) => s[0]) : []);
     const legend = $('legend');
     legend.hidden = !shown || tab === 'guide';
     legend.textContent = '';
     if (shown) {
       if (LAYERS[shown].title) legend.append(Object.assign(document.createElement('b'), { textContent: LAYERS[shown].title }));
-      for (const [color, text] of LAYERS[shown].steps) {
+      for (const [color, text] of steps(shown)) {
         const row = document.createElement('span'), key = document.createElement('i');
         key.style.background = color;
         row.append(key, text);
@@ -457,11 +467,13 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   const m = map.meta;
   const source = $('source');
   source.textContent = 'Bu uygulama resmî değildir; belediye, Kaymakamlık ya da AFAD ile bağlantısı yoktur. Resmî tahliye planının yerine geçmez. Toplanma alanları ';
-  source.append(link('https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf', `Kadıköy Belediyesinin ${m.official} tarihli listesinden`),
-    ' alındı. Bulunan en yeni resmî liste bu, ama bugün de geçerli olduğu doğrulanmadı. ',
+  const [kadikoy, atasehir] = shell.districts;
+  source.append(link(kadikoy.url, `Kadıköy Belediyesinin ${kadikoy.date} tarihli listesinden`), ' ve ', link(atasehir.url, `Ataşehir Belediyesinin ${atasehir.date} tarihli listesinden`),
+    ' alındı. Bulunan en yeni resmî listeler bunlar, ama bugün de geçerli oldukları doğrulanmadı. ',
+    link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'Kendi alanını e-Devlet’ten doğrula'), '. Yeri ya da durumu belirsiz alanlar haritada “?” ile görünür, önerilmez. Kadıköy’de ',
     link('https://www.kadikoy.gov.tr/afad-toplanma-alanlari', 'Kaymakamlığın sitesindeki liste'), ' daha eski (18.10.2021) ve biraz farklı. Alanların çoğunun yeri ',
-    link('https://acikveri.kadikoy.bel.tr', 'Kadıköy Belediyesinin açık veri haritasıyla'), ' aynı adla eşleşiyor. 14 alanın yeri adıyla bulunamadı, tahmin edildi; bunlar ve durumu belirsiz olanlar haritada “?” ile görünür, önerilmez. ',
-    link('https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-baskanligi', 'Kendi alanını e-Devlet’ten doğrula'), '. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı.');
+    link('https://acikveri.kadikoy.bel.tr', 'belediyenin açık veri haritasıyla'), ` aynı adla eşleşiyor; ${kadikoy.guessed} alanın yeri adıyla bulunamadı, tahmin edildi. Yoğurtçu ve Kalamış gibi listede olmayan parklar bilerek alınmadı. `,
+    `Ataşehir’de belediye alanların sınırını değil, yalnızca birer noktasını veriyor. ${atasehir.areas} alanın ${atasehir.areas - atasehir.points} tanesinin sınırı OpenStreetMap haritasından bulundu; öteki ${atasehir.points} alanın sınırı bilinmiyor, yalnızca noktası görünür.`);
   $('facts').textContent = `Yollar ve ${count(m.buildings)} bina gerçek harita verisi (${m.date.split('-').reverse().join('.')}). Kat bilgisi yalnızca ${count(m.buildingsWithLevels)} binada var; diğerleri komşu binalara bakılarak tahmin edildi. Uydu resminde bir nokta 10 metredir; kenarlar haritadaki çizgilerle keskinleştirildi. Çatı türü ve ağaçlar bu resimden okundu; pencereler ve cami kubbeleri temsilîdir. Yükseklikler birkaç metre yanılabilir; “alçak bölge” bunlardan hesaplandı, resmî tsunami haritası değildir. Köprü, tünel, kapı ve merdivenler haritada işaretlendiği kadar bilinir. ${count(PEOPLE)} kişi temsilîdir, gerçek nüfus değildir. Kalabalıkta yavaşlama, yokuşlar, alan kapasitesi ve bina hasarı hesaba katılmıyor.`;
   const quiet = guide();
 

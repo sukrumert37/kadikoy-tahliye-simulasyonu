@@ -1,7 +1,7 @@
 {
   "name": "kadikoy-tahliye",
   "version": "1.0.0",
-  "description": "Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi",
+  "description": "Kadıköy ve Ataşehir için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi",
   "scripts": {
     "test": "vitest run",
     "dev": "vite",

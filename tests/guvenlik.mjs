@@ -50,6 +50,7 @@ const CASES = {
     assert.ok(await onScreen(page, '#unofficial'), 'resmî olmadığı ilk ekranda görünmeli');
     assert.match(await text(page, 'unofficial'), /^Resmî uygulama değildir\..+AFAD ile bağlantısı yoktur/);
     assert.match(await text(page, 'source'), /^Bu uygulama resmî değildir/);
+    assert.match(await text(page, 'source'), /Kadıköy Belediyesinin 24\.04\.2025 tarihli.+14 alanın yeri adıyla bulunamadı/);
   },
 
   async 'sarsıntı sürerken yol gösterilmez; dışarıdaki iki dokunuşta yola çıkar'() {
@@ -337,11 +338,70 @@ const CASES = {
     assert.equal(await page.isHidden('#go'), true);
     await page.click('#walkEnd');
     assert.equal(await page.isVisible('#go'), true);
-    assert.equal(await page.locator('#quarter option').count(), 22);
+    assert.equal(await page.locator('#quarter option').count(), 39);
+    assert.deepEqual(await page.locator('#quarter optgroup').evaluateAll((g) => g.map((e) => [e.label, e.children.length])), [['Kadıköy', 21], ['Ataşehir', 17]]);
     assert.deepEqual(errors, []);
     await context.close();
   },
 };
+
+Object.assign(CASES, {
+  async 'Ataşehir: başlık ve açıklamalar en dar telefonda da sığar'() {
+    const { page } = await open({ viewport: { width: 320, height: 568 }, init: () => localStorage.setItem('tahliye.mahalle', 'Atatürk') });
+    await ready(page);
+    const box = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, sel);
+    const name = await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('h1')); return r.getBoundingClientRect().right; });
+    assert.ok(name <= (await box('#quarter'))[0], 'başlık mahalle seçimine girmemeli');
+    await page.click('#t-sim');
+    for (const layer of ['time', 'risk', 'evac', 'low']) {
+      await page.click(`#layers [data-layer=${layer}]`);
+      const a = await box('#legend');
+      for (const id of ['#trial', '#zoomIn', '#flat', '#maket']) { const b = await box(id); assert.ok(b[2] - b[0] === 0 || a[2] <= b[0] || a[0] >= b[2] || a[3] <= b[1] || a[1] >= b[3], `${layer} açıklaması ${id} ile çakışıyor`); }
+    }
+  },
+
+  async 'Ataşehir: sınırı bilinmeyen alan önerilmez, seçilirse söylenir, büyüklük uydurulmaz'() {
+    const { page, context, errors } = await open({ init: () => localStorage.setItem('tahliye.mahalle', 'Atatürk') });
+    await ready(page);
+    assert.equal(await page.evaluate(() => window.__sim.region), 'ataturk');
+    assert.match(await text(page, 'state'), /alan listesi 24\.04\.2025 \(Kadıköy\) ve 13\.08\.2026 \(Ataşehir\) tarihli|alan listesi 13\.08\.2026 tarihli/);
+    assert.match(await text(page, 'source'), /Ataşehir Belediyesinin 13\.08\.2026 tarihli listesinden.+152 alanın 92 tanesinin sınırı.+60 alanın sınırı bilinmiyor/);
+    for (const no of [1024, 1031, 1016]) {
+      await context.setGeolocation({ ...(await place(page, no, 3, 3)), accuracy: 8 });
+      await outside(page);
+      await page.waitForFunction(() => window.__sim.plan.walk?.plan);
+      const to = await page.evaluate(() => { const { plan, map } = window.__sim, a = map.areas[plan.walk.target]; return [a.no, a.m2, a.note || '']; });
+      assert.ok(to[0] !== no && to[1] > 0 && !to[2], `${no} yerine güvenilir alan önerilmeli: ${to}`);
+      await page.evaluate((n) => { const { plan, map } = window.__sim; plan.pick(map.areas.findIndex((a) => a.no === n)); }, no);
+      await says(page, 'walkCare', /Sınırı bilinmiyor, belediyenin verdiği nokta/);
+      assert.doesNotMatch(await text(page, 'walkCare'), /[^\d]0\s*m²/);
+      await page.click('#walkEnd');
+    }
+    assert.deepEqual(errors, []);
+  },
+
+  async 'Ataşehir: internet kesilince ilçenin öteki bölgesi açılır'() {
+    const { page, context, errors } = await open({ init: () => localStorage.setItem('tahliye.mahalle', 'Kayışdağı') });
+    await ready(page);
+    const kept = () => page.evaluate(async () => (await (await caches.open('tahliye')).keys()).map((r) => r.url).filter((u) => /\.json$/.test(u)).map((u) => u.split('/').pop().split('-')[0]).sort());
+    for (let k = 0; k < 60 && (await kept()).length < 8; k++) await page.waitForTimeout(1000);
+    const names = await kept();
+    for (const id of ['ornek', 'mustafakemal', 'barbaros', 'ataturk', 'icerenkoy', 'kayisdagi', 'mevlana', 'ferhatpasa']) assert.ok(names.includes(id), `${id} saklanmalı: ${names}`);
+    assert.ok(!names.includes('kosuyolu'), 'uzaktaki bölge boşuna indirilmez');
+    await context.setOffline(true);
+    await page.selectOption('#quarter', 'Ferhatpaşa');
+    await page.waitForFunction(() => window.__sim?.region === 'ferhatpasa' && window.__sim.view, null, { timeout: 60000 });
+    assert.equal(await page.isHidden('#legend'), true, 'alçak bölge yokken açıklaması da yok');
+    await page.click('#t-sim');
+    await page.click('#layers [data-layer=evac]');
+    assert.match(await text(page, 'legend'), /resmî yardım yolu haritası bulunamadı/);
+    await page.click('#t-plan');
+    await page.selectOption('#quarter', 'Koşuyolu');
+    await says(page, 'planNote', /haritası indirilemedi/);
+    assert.equal(await page.evaluate(() => window.__sim.region), 'ferhatpasa');
+    assert.deepEqual(errors, []);
+  },
+});
 
 const names = Object.keys(CASES).filter((n) => !only || n.includes(only)), failed = [];
 const queue = names.slice();

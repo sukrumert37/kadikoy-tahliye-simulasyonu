@@ -55,6 +55,23 @@ def ayristir(ham):
                                       {c.get("k"): c.get("v") for c in el if c.tag == "tag"}); el.clear()
     return nodes, ways, rels, ntags, latest
 
+def tamamla(nodes, ways, rels, ntags, latest):
+    """İlçe ve mahalle sınırlarının indirilen alandan taşan çizgilerini getirir: yoksa taşan ilçenin sınırı kapanmaz."""
+    from regions import DISTRICTS
+    def getir(tur, kimlik, adet):
+        for a in range(0, len(kimlik), adet):
+            r = requests.get(f"https://api.openstreetmap.org/api/0.6/{tur}s?{tur}s=" + ",".join(kimlik[a:a + adet]), headers={"User-Agent": "map-fetch-script/1.0"}, timeout=120)
+            r.raise_for_status()
+            yield from ET.fromstring(r.content).iter(tur)
+    sinir = [m for m, t in rels.values() if t.get("boundary") == "administrative" and (t.get("admin_level") == "8" or t.get("admin_level") == "6" and t.get("name") in DISTRICTS)]
+    eksik = sorted({ref for m in sinir for tur, ref, _ in m if tur == "way" and ref not in ways})
+    for el in getir("way", eksik, 150):
+        ways[el.get("id")] = ([c.get("ref") for c in el.iter("nd")], {c.get("k"): c.get("v") for c in el.iter("tag")})
+    nokta = sorted({n for w in eksik if w in ways for n in ways[w][0] if n not in nodes})
+    for el in getir("node", nokta, 400):
+        if el.get("lat"): nodes[el.get("id")] = (float(el.get("lat")), float(el.get("lon")))
+    print(f"alandan taşan sınır: {len(eksik)} çizgi, {len(nokta)} düğüm tamamlandı")
+
 def ozet(nodes, ways, rels, ntags, latest):
     C = collections.Counter
     print(f"\ndüğüm {len(nodes)}, yol/çizgi {len(ways)}, ilişki {len(rels)}, son düzenleme {latest}")
@@ -77,5 +94,6 @@ if __name__ == "__main__":
     s, w, n, e = map(float, sys.argv[1:5]); out = sys.argv[5]; bolme = int(sys.argv[6]) if len(sys.argv) > 6 else 2
     indir(s, w, n, e, os.path.join(out, "ham"), bolme)
     veri = ayristir(os.path.join(out, "ham"))
+    tamamla(*veri)
     pickle.dump(veri, open(os.path.join(out, "osm.pkl"), "wb"))
     ozet(*veri)

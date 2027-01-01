@@ -1,6 +1,6 @@
 # Kadıköy tahliye
 
-Kadıköy için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi. Tarayıcıda çalışır, internetsiz de açılır.
+Kadıköy ve Ataşehir için deprem rehberi, toplanma alanı bulucu ve tahliye denemesi. Tarayıcıda çalışır, internetsiz de açılır.
 
 **Siteyi aç:** https://sukrumert37.github.io/kadikoy-tahliye-simulasyonu/ (deneme sürümü)
 
@@ -33,19 +33,21 @@ npm run dev
 |---|---|
 | `npm run build` | Web sitesi: `dist/index.html` ve bölge dosyaları. Ayrıca her şeyi içinde olan tek dosya: `dist/kadikoy-tahliye.html` |
 | `npm test` | Simülasyon, rota, öneri ve harita verisi testleri |
-| `npm run test:browser` | Dört ekran boyu, ağ kapalı ve 19 güvenlik senaryosu. Önce derle; Playwright kurulu olmalı |
+| `npm run test:browser` | Dört ekran boyu, ağ kapalı ve 22 güvenlik senaryosu. Önce derle; Playwright kurulu olmalı |
 
 ## İnternetsiz kullanım
 
-`dist/kadikoy-tahliye.html` (13,5 MB) yedi bölgenin haritasını, uydu resmini, kodu ve yazı tipini içerir. Bilgisayara ya
+`dist/kadikoy-tahliye.html` (26 MB) on beş bölgenin haritasını, uydu resmini, kodu ve yazı tipini içerir. Bilgisayara ya
 da telefona kopyalayıp açmak yeter. `dist/` klasörü bir web adresinde yayınlanırsa sayfa ilk açılışta kendini cihaza
-kaydeder, sonra internetsiz açılır. İnternet yokken bunu ve haritanın tarihini ekranda söyler.
+kaydeder, sonra internetsiz açılır; bulunduğun ilçenin bütün bölgeleri ve değen komşu bölgeler saklanır. İnternet yokken bunu ve haritanın tarihini ekranda söyler.
 
 Ev, yakının telefonu ve liste işaretleri yalnızca cihazda durur; "Hepsini sil" bunları siler. Program kendiliğinden
 hiçbir yere veri ya da mesaj göndermez, 112'ye haber vermez. "İyiyim" mesajı gönderilmeden önce gösterilir, konum
 ancak kişi kutuyu işaretlerse eklenir.
 
 ## Toplanma alanı nasıl öneriliyor
+
+### Kadıköy
 
 Alanlar, Kadıköy Belediyesinin afet sitesindeki
 [24.04.2025 tarihli listedendir](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf).
@@ -60,6 +62,21 @@ Kadıköy Belediyesinin [açık veri haritasıyla](https://acikveri.kadikoy.bel.
   E-5 ile Kurbağalıdere arasındaki üniversite arsasına taşınacaktı, ama belediyenin haritasında orada işaretli alan yok. 137'sinin adı iki kaynakta da aynı.
 - 14'ünün adı haritada yok, yeri elemeyle tahmin edildi. 6'sının bugünkü durumu belirsiz (şantiye, yapılaşma,
   kapalı otopark gibi). Biri ikisine de giriyor. Bu 19 alan haritada "?" ile görünür ve **hiçbir zaman önerilmez**; elle seçilirse uyarısı da görünür.
+
+### Ataşehir
+
+Alanlar [Ataşehir Belediyesinin sayfasındaki](https://www.atasehir.bel.tr/icerik/atasehir/afet-ve-acil-durum-toplanma-alanlari) PDF listeden ve haritalardandır.
+PDF 13.08.2026'da hazırlanmış; bugün de geçerli olduğu doğrulanmadı. Belediye her alan için **bir nokta veriyor, sınırını vermiyor**.
+Sınırlar OpenStreetMap'te arandı ve iki ayrı incelemede aynı çıkarsa alındı (`tools/alan_listesi_atasehir.txt`, her satırda nedeni):
+
+- Listedeki 154 sıra haritada 152 kayıt oldu: 12, 13 ve 14. sıra tek parkta; 26. sıranın (Park 4) yeri bulunamadı; sayfada olup PDF'te
+  olmayan Amfili Park uyarıyla eklendi.
+- 92 alanın sınırı bulundu. 60 alanın sınırı bilinmiyor: haritada yalnızca belediyenin verdiği nokta "?" ile görünür, **önerilmez**, büyüklüğü yazılmaz.
+- Sınırı bulunan 92 alanın 5'i de önerilmez: iki otopark, bir otobüs alanı, çoğu bir sitenin içinde çizili Açelya Parkı ve Amfili Park. Önerilebilen alan sayısı 87.
+- Esatpaşa Anaokulunun noktası Ali Nihat Tarlan okulunun bahçesinde; haritada yalnızca okul görünür.
+- Yerinde bakılmadı, e-Devlet ile karşılaştırılmadı.
+
+### Seçim kuralları
 
 Yol ve alan seçiminin kuralları (`src/sim/plan.ts`), önerilen alan, yedek ve "Önüm kapalı" için aynıdır:
 
@@ -87,8 +104,9 @@ konum gerekir; kişi uzaklaşırsa yol geri gelir.
 - "Alçak bölge" denizden 12 m'den az yüksek demektir, tsunami taşkın haritası değildir; dışında kalan yer için güvence
   vermez. Sınır, İBB ve ODTÜ'nün 2020 Kadıköy raporundaki üç senaryonun mahalle su basma oranlarını karşılayacak
   biçimde seçildi. Yükseklikler birkaç metre yanılabilir. Resmî harita: [İBB ilçe tsunami kitapçıkları](https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari).
-- "Yardım yolları" katmanı, belediyenin haritasındaki bir resimden yaklaşık okunmuştur.
-- Komşu ilçelerin alanları yoktur. İlçe sınırındaki evler için dışarıda daha yakın bir alan olabilir.
+- "Yardım yolları" katmanı, Kadıköy Belediyesinin haritasındaki bir resimden yaklaşık okunmuştur. O resim Ataşehir'in yalnızca batısını
+  gösterir; Ataşehir'in kendi yardım yolu haritası bulunamadı.
+- Öbür komşu ilçelerin alanları yoktur. Kadıköy ile Ataşehir'in dış sınırındaki evler için dışarıda daha yakın bir alan olabilir.
 - Yönergeler AFAD'ın yayımladığı bilgilere göre özetlendi, uzman onayından geçmedi.
 - 1.000 kişi temsilîdir. Denemede kalabalıkta yavaşlama, yokuş ve alan kapasitesi hesaba katılmaz.
 - Kat bilgisi yaklaşık sekiz binadan birinde var; diğerleri komşu binalara bakılarak tahmin edilir.
@@ -106,7 +124,7 @@ ekran okuyucu ve pil tüketimi. Sınamalar masaüstü Chromium'da, taklit konuml
 | `src/ui/`, `src/main.ts`, `src/app.ts` | Arayüz. `src/ui/now.ts` acil durum ekranıdır, harita kurulmadan da çalışır |
 | `tests/` | Birim testleri, tarayıcı testi, ağ kapalı testi ve `guvenlik.mjs` güvenlik senaryoları |
 
-- **İlçe yedi bölgeye ayrılır.** Tek harita eski telefonlara ağır gelir. Bölgeler üst üste biner; yürüyen kişi kenara
+- **Kadıköy yedi, Ataşehir sekiz bölgeye ayrılır.** Tek harita eski telefonlara ağır gelir. Bölgeler üst üste biner; yürüyen kişi kenara
   yaklaşınca yanındaki bölge kendiliğinden açılır ve yol sürer.
 - **Rota kişi başına hesaplanmaz.** Bütün toplanma alanlarından aynı anda başlayan tek bir Dijkstra, her
   kavşak için en yakın alanı ve sıradaki adımı verir. Maliyet kişi sayısından bağımsızdır.
@@ -124,6 +142,7 @@ Dört kat yavaşlatılmış işlemcide 3B görünüm yaklaşık 3,3 saniyede, 2B
 |---|---|---|
 | Yollar, binalar, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 01.01.2027 | Harita ve yürüme ağı |
 | Toplanma alanları | [Kadıköy Belediyesi](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf), 24.04.2025 | `tools/resmi_alanlar.json` |
+| Ataşehir'in toplanma alanları | [Ataşehir Belediyesi](https://www.atasehir.bel.tr/icerik/atasehir/afet-ve-acil-durum-toplanma-alanlari), 13.08.2026; sınırlar OpenStreetMap | `tools/resmi_alanlar_atasehir.json` |
 | Alanların yeri ve sınırı, parklar | [Kadıköy Belediyesi Açık Veri](https://acikveri.kadikoy.bel.tr), CC BY 3.0 ve 4.0 | `tools/official_areas.py` |
 | Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026 | Uydu görünümü, çatı renkleri |
 | Zemin yüksekliği | Copernicus DEM GLO-30 | Alçak bölge |
@@ -133,12 +152,13 @@ Bir bölgeyi yenilemek için (`merkez` yerine `tools/regions.py` içindeki bölg
 
 ```bash
 pip install numpy pillow rasterio requests scipy shapely
-python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.1150 veri 5
+python3 tools/fetch_osm.py 40.9490 29.0170 41.0165 29.2110 veri 8
 python3 tools/official_areas.py veri/dagilim.jpg veri/parklar.json veri/osm.pkl
+python3 tools/atasehir_areas.py veri/osm.pkl
 python3 tools/regions.py veri/osm.pkl src/data/bolgeler.json
 python3 tools/build_satellite.py merkez veri/merkez.png
-curl -o veri/dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif
-python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/dem.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
+for n in N40 N41; do curl -o veri/$n.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_${n}_00_E029_00_DEM/Copernicus_DSM_COG_10_${n}_00_E029_00_DEM.tif; done
+python3 tools/build_data.py merkez veri/osm.pkl veri/merkez.png veri/N40.tif,veri/N41.tif veri/tahliye.jpg src/data/merkez.json src/data/merkez.jpg
 ```
 
 ## Lisanslar

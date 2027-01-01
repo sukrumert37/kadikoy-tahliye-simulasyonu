@@ -156,7 +156,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* bilgi levhası */
 #panel { grid-column: 2; grid-row: 2; background: var(--paper); overflow-y: auto; }
 #top { background: var(--deep); color: #fff; padding: 6px 24px 0; position: sticky; top: 0; z-index: 2; }
-h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; line-height: 1.2; white-space: nowrap; }
+h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; line-height: 1.2; }
 #top .head { align-items: center; margin-bottom: 4px; }
 #quarter {
   font: inherit; font-weight: 600; font-size: 16px; color: #fff; background: var(--deep); border: 2px solid rgb(255 255 255 / .55); border-radius: 6px;

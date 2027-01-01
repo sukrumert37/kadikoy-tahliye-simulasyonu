@@ -1,6 +1,6 @@
 import './style.css';
 import { start, type Running, type Saved } from './app';
-import { files, loadRegion, QUARTERS, REGIONS } from './regions';
+import { DISTRICTS, files, loadRegion, QUARTERS, REGIONS } from './regions';
 import { bestRegion, type Region } from './sim/region';
 import { memory } from './ui/memory';
 import { emergency } from './ui/now';
@@ -13,7 +13,7 @@ const blank = ['map', 'panel'].map((id) => $(id).cloneNode(true) as HTMLElement)
 let wanted = false;
 const now = emergency(() => { if (running) running.setOff(); else wanted = true; });
 
-let open: Region = REGIONS[0], running: Running | null = null, turn = 0;
+let open: Region = REGIONS[0], running: Running | null = null, turn = 0, offline = false;
 /** İndirilemeyen bölge ve denendiği an: her konumda yeniden denenmesin. */
 let failed: { id: string; at: number } | null = null;
 const RETRY = 20000; // ms
@@ -35,9 +35,10 @@ async function travel(to: Region, change: Saved): Promise<boolean> {
     }
     open = to;
     failed = null;
-    running = start(map, photo, saved, { region: to, regions: REGIONS, quarters: QUARTERS, travel });
+    running = start(map, photo, saved, { region: to, regions: REGIONS, districts: DISTRICTS, quarters: QUARTERS, travel });
     now.dates(map.meta.date.split('-').reverse().join('.'), map.meta.official);
     if (wanted) { wanted = false; running.setOff(); }
+    if (offline) keepSoon();
     return true;
   } catch (err) {
     console.warn('Bölge açılamadı', to.id, err);
@@ -66,11 +67,18 @@ const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 hot?.snapshot(() => (running ? Object.assign({ region: open.id }, running.saved()) : {}));
 if (hot?.ready) hot.ready((d) => { void boot(d ?? {}); }); else void boot(hot?.data ?? {});
 
-/** Öteki bölgeler de cihazda dursun: internet kesildiğinde bütün Kadıköy açılabilsin. */
+/** Öteki bölgeler de cihazda dursun: internet kesildiğinde bulunduğun ilçenin tamamı ve komşu bölgeler açılabilsin. İki ilçe birden indirilmez: 28 dosya. */
 async function keepOffline(): Promise<void> {
-  const cache = await caches.open('tahliye'), wanted = files().map((f) => new URL(f, location.href).href);
-  for (const old of await cache.keys()) if (/-[\w-]{8}\.(json|jpg)$/.test(old.url) && wanted.indexOf(old.url) < 0) await cache.delete(old);
+  const cache = await caches.open('tahliye'), link = (f: string) => new URL(f, location.href).href, known = files().map(link), wanted = files(open).map(link);
+  for (const old of await cache.keys()) if (/-[\w-]{8}\.(json|jpg)$/.test(old.url) && known.indexOf(old.url) < 0) await cache.delete(old);
   for (const url of wanted) if (!(await cache.match(url))) await cache.add(url);
+}
+
+let timer = 0, keeping: Promise<void> = Promise.resolve();
+/** Harita oturunca, teker teker: aynı dosya iki kez indirilmez. */
+function keepSoon(): void {
+  clearTimeout(timer);
+  timer = window.setTimeout(() => { keeping = keeping.then(keepOffline).catch(() => { /* bir sonraki açılışta sürer */ }); }, 6000);
 }
 
 // Bir web adresinden açıldıysa sonraki açılışlar internetsiz de çalışsın (public/sw.js).
@@ -79,5 +87,6 @@ if (import.meta.env.PROD && location.protocol.startsWith('http') && window === w
   document.head.insertAdjacentHTML('beforeend', '<meta http-equiv="Content-Security-Policy" content="default-src \'self\' data: blob: \'unsafe-inline\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png">');
   navigator.serviceWorker.register('./sw.js').catch(() => { /* çevrimdışı kopya olmadan da çalışır */ });
   const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (!saving) setTimeout(() => { keepOffline().catch(() => { /* bir sonraki açılışta sürer */ }); }, 6000);
+  offline = !saving;
+  if (offline) keepSoon();
 }

@@ -1,0 +1,166 @@
+# Ataşehir Belediyesinin listesindeki 154 toplanma alanının haritadaki yeri. Dosyayı tools/atasehir_areas.py okur.
+# Liste: atasehir.bel.tr, "Afet ve Acil Durum Toplanma Alanları" PDF'i, 13.08.2026 (dosyanın hazırlandığı gün).
+# İğne: aynı sayfadaki haritalar (01.01.2027'de okundu). Belediye yalnızca bir nokta veriyor, alanın sınırını vermiyor.
+# no | sıra | mahalle | ad | tür | iğne (enlem,boylam) | sınır | dayanak | uyarı
+# no: programın değişmeyen numarası (Kadıköy ile çakışmasın diye 1000 + listedeki sıra). Yeni alana hep yeni numara verilir.
+# sınır: OpenStreetMap çizgisi. Boşsa alan yalnızca nokta olarak, "?" işaretiyle görünür ve önerilmez.
+# dayanak: ad = haritadaki ad aynı; nokta = iğne, haritada adı yazmayan ama türü uyan tek alanın içinde; yok = güvenle söylenemedi.
+#      Sınırlar iki ayrı incelemede de aynı çıktıysa alındı. Haritada başka ad taşıyan parklar, kapalı pazarlar, şantiyeler, site içleri alınmadı.
+# 154 iğnenin hepsi listede yazan mahallenin sınırı içine düşüyor.
+# 1012: listede 12, 13 ve 14. sıra; haritada tek park, aralarındaki sınır belli değil. 1026: sayfada iğnesi yok, adındaki iki cadde
+#      haritada kesişmiyor; yeri boş. 1155: sayfada iğnesi var, PDF'te bu adla yok (1026 ile aynı yer olabilir, doğrulanmadı).
+# 1052: noktası 1047'deki okulun bahçesinde; haritada aynı yere ikinci tabela konmaz, yalnızca 1047 görünür.
+# 1037: meydan, Cumhuriyet Parkının içinde; iğne de parkta olduğu için parkın sınırı alındı.
+1001 | 1 | Aşıkveysel | Doğuş Spor Kulübü | spor | 40.998854,29.088664 | osm:w1133395880 | ad |
+1002 | 2 | Aşıkveysel | Emre İncemollaoğlu Parkı | park | 41.007128,29.096356 | osm:w1102860341 | ad |
+1003 | 3 | Aşıkveysel | Kemal Paşa Parkı | park | 40.997685,29.088726 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1004 | 4 | Aşıkveysel | Orhan Veli Ortaokulu ve Aşık Veysel Lisesi Bahçesi | okul | 41.000078,29.088700 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki okulun adı başka.
+1005 | 5 | Aşıkveysel | Sahil Parkı | park | 41.007285,29.093808 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1006 | 6 | Aşıkveysel | Sevgi Çiçeği Parkı | park | 41.002979,29.089994 | osm:w1558935788 | nokta |
+1007 | 7 | Atatürk | 8 Mart Kadın Eli Parkı | park | 40.990454,29.118079 | osm:w745628842 osm:w745628843 | ad |
+1008 | 8 | Atatürk | Ataşehir Anadolu Lisesi Bahçesi | okul | 40.989708,29.136533 | osm:w728125269 | ad |
+1009 | 9 | Atatürk | Ataşehir Bulvarı (33781 Parsel Önü) | meydan | 40.993055,29.117166 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir otoparkta.
+1010 | 10 | Atatürk | Ataşehir Köpek Parkı | park | 40.988883,29.129017 | osm:w544115137 | nokta |
+1011 | 11 | Atatürk | Eda Erdem Parkı | park | 40.993583,29.131111 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1012 | 12 | Atatürk | Emek Evler 1, 2 ve 3 Parkı | park | 40.989000,29.145417 | osm:w238257875 | nokta |
+1015 | 15 | Atatürk | Fesleğen Parkı | park | 40.990917,29.135806 | osm:w854955519 | ad |
+1016 | 16 | Atatürk | Fırat Caddesi Parkı 1 | park | 40.990500,29.128306 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1017 | 17 | Atatürk | Fırat Caddesi Parkı 2 | park | 40.990833,29.128889 | osm:w856617513 | nokta |
+1018 | 18 | Atatürk | Golf Klubü ve Yanı | spor | 40.990833,29.143861 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Golf kulübünün içinde; girilip girilmediği bilinmiyor.
+1019 | 19 | Atatürk | Golf Sahası | spor | 40.991639,29.140472 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Golf kulübünün içinde; girilip girilmediği bilinmiyor.
+1020 | 20 | Atatürk | Kadriye Faik İlkokulu/Sait Cordan Ortaokulu | okul | 40.986444,29.136639 | osm:w1237913843 osm:w1237913844 | ad |
+1021 | 21 | Atatürk | Kilisli Mustafa Kanat Camii Bahçesi | cami | 40.990167,29.112194 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta cami otoparkında.
+1022 | 22 | Atatürk | Migros Arkası | meydan | 40.991194,29.126194 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki parkın adı Festival Park.
+1023 | 23 | Atatürk | Özgürlük Parkı | park | 40.990472,29.125944 | osm:w244332509 | ad |
+1024 | 24 | Atatürk | Park 10 (Türk Telekom Bitişiği) | park | 40.993111,29.127028 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1025 | 25 | Atatürk | Park 2 (Çitlenbik Cd. ile Turgut Özal Bulvarı Arası) | park | 40.990583,29.127028 | osm:w1089860941 | nokta |
+1026 | 26 | Atatürk | Park 4 (Meriç Cad. ve Ali Kuşçu Cd. Kesişimi) | park |  |  | yok |
+1027 | 27 | Atatürk | Park 5 (Ataşehir Bulvarı ve Ali Kuşçu Cd. Kesişimi) | park | 40.990861,29.133028 | osm:w854967989 | nokta |
+1028 | 28 | Atatürk | Park 6 (4. Cad. İle Ataşehir Bulvarı Kesişimi) | park | 40.990639,29.134667 | osm:w854967990 | nokta |
+1029 | 29 | Atatürk | Park 8 (2.Cd İle Dicle Cd.Keşişimi) | park | 40.991111,29.137083 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki parkın adı Ataşehir Parkı.
+1030 | 30 | Atatürk | Park 9 (Fırat Cad. Karşısı) | park | 40.989500,29.129389 | osm:w1092589512 | nokta |
+1031 | 31 | Atatürk | Sanat Parkı | park | 40.993194,29.121667 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada Sanat Parkı adı yakındaki başka bir parkta yazıyor.
+1032 | 32 | Barbaros | 15 Temmuz Şehitler ve Demokrasi Parkı 1 | park | 40.997983,29.101922 | osm:w363129349 | nokta |
+1033 | 33 | Barbaros | 15 Temmuz Şehitler ve Demokrasi Parkı 2 | park | 40.998797,29.103053 | osm:w363129350 | nokta |
+1034 | 34 | Barbaros | 15 Temmuz Şehitler ve Demokrasi Parkı 3 | park | 40.999767,29.104438 | osm:w363129351 | nokta |
+1035 | 35 | Barbaros | Ataşehir Spor Tesisi | spor | 40.991736,29.111398 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki tesisin adı Ataşehir Belediye Spor Kulübü.
+1036 | 36 | Barbaros | Bülent Ecevit Parkı | park | 40.987155,29.102163 | osm:w222564351 | ad |
+1037 | 37 | Barbaros | Cumhuriyet Meydanı | meydan | 40.993878,29.108782 | osm:w181590083 | ad |
+1038 | 38 | Barbaros | Defne Parkı | park | 40.996274,29.095219 | osm:w502606997 | nokta |
+1039 | 39 | Barbaros | Doğa Koleji Bahçesi | okul | 40.985767,29.103697 | osm:w177434903 | ad |
+1040 | 40 | Barbaros | Habire Yahşi Anadolu Lisesi Bahçesi | okul | 40.985860,29.095586 | osm:w177380541 | ad |
+1041 | 41 | Barbaros | İSKİ İsale Hattı | meydan | 40.994599,29.105510 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1042 | 42 | Barbaros | Kavşak Parkı (Barbaros Mah. Paladyum AVM Yanı) | park | 40.983007,29.098214 | osm:w177436056 | nokta |
+1043 | 43 | Barbaros | Mimar Sinan Parkı | park | 40.994584,29.112646 | osm:w626871607 | ad |
+1044 | 44 | Barbaros | Nasuh Bey Koleji Bahçesi | okul | 40.989889,29.097111 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta yolun üstünde.
+1045 | 45 | Barbaros | Örnek Karakol Karşısı | meydan | 40.993425,29.100111 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta kapalı pazar yerinde, içine girme.
+1046 | 46 | Esatpaşa | Akşemseddin Parkı | park | 40.998569,29.084332 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1047 | 47 | Esatpaşa | Ali Nihat Tarlan İlköğretim Bahçesi | okul | 41.002263,29.082366 | osm:w262772286 | ad |
+1048 | 48 | Esatpaşa | Aşık Veysel Parkı | park | 40.998618,29.085754 | osm:w734424208 | ad |
+1049 | 49 | Esatpaşa | Botanik Parkı | park | 40.997524,29.086900 | osm:w401365057 | nokta |
+1050 | 50 | Esatpaşa | Cengiz Hasbal Orta Okulu Bahçesi | okul | 41.007028,29.086722 | osm:w1208605586 | ad |
+1051 | 51 | Esatpaşa | Çınar Parkı | park | 40.999576,29.086995 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1052 | 52 | Esatpaşa | Esatpaşa Anaokulu Bahçesi | okul | 41.002855,29.082572 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta Ali Nihat Tarlan İlkokulunun arazisinde.
+1053 | 53 | Esatpaşa | Esatpaşa Futbol Sahası | spor | 41.002127,29.085551 | osm:w1133984290 | ad |
+1054 | 54 | Esatpaşa | Esatpaşa İETT (Araç Park Alanı) | otopark | 41.007464,29.085939 | osm:w1208605585 | ad | Otobüs ve araç park alanı, aynı zamanda araç aktarma alanı. Park değil.
+1055 | 55 | Esatpaşa | Esatpaşa Parkı | park | 41.004783,29.083291 | osm:w419171205 | ad |
+1056 | 56 | Esatpaşa | İsmet İnönü Parkı | park | 40.996164,29.085224 | osm:w361214603 | ad |
+1057 | 57 | Esatpaşa | Mehmet Akif Parkı | park | 41.000226,29.086067 | osm:w401365056 | nokta |
+1058 | 58 | Esatpaşa | Mehmet Rauf Meslek ve Anadolu Lisesi Bahçesi | okul | 41.003328,29.082554 | osm:w262772284 | ad |
+1059 | 59 | Esatpaşa | Otopark (Bayındır Sk. Mehmet Katip Sk. ile Hacı Bekir Caddesi Kesişimi) | otopark | 41.003681,29.084266 | osm:w1414726191 | nokta |
+1060 | 60 | Esatpaşa | Papatya Parkı | park | 41.005234,29.088553 | osm:w419171206 | nokta |
+1061 | 61 | Esatpaşa | Yunus Emre Parkı | park | 40.999415,29.083446 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1062 | 62 | Ferhatpaşa | Kurban Kesim Alanı | meydan | 40.982415,29.200114 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1063 | 63 | Ferhatpaşa | Mustafa Öncel İlköğretim ve Ortaokulu Bahçesi | okul | 40.982018,29.182835 | osm:w555274200 | nokta |
+1064 | 64 | Ferhatpaşa | Mustafa Zeki Demir İlkokulu Bahçesi | okul | 40.980534,29.172993 | osm:w1383516697 | nokta |
+1065 | 65 | Ferhatpaşa | Necmettin Erbakan Parkı | park | 40.986007,29.181650 | osm:w555274197 | ad |
+1066 | 66 | Ferhatpaşa | Süleyman Özyiğit Parkı | park | 40.976991,29.179932 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1067 | 67 | Fetih | Açelya Parkı | park | 41.001264,29.075783 | osm:w736695257 | ad | Haritada parkın çoğu bir sitenin içinde çizili. Kapısı kapalı olabilir.
+1068 | 68 | Fetih | Bağımsızlık Bulvarı | meydan | 41.003806,29.076835 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Burası bir cadde.
+1069 | 69 | Fetih | Buhara Parkı | park | 41.001970,29.073905 | osm:w736695476 | ad |
+1070 | 70 | Fetih | Fetih İMKB İlkokulu Bahçesi | okul | 41.001962,29.079480 | osm:w419171204 | ad |
+1071 | 71 | Fetih | Fetih Parkı | park | 41.003856,29.072741 | osm:w736695789 | ad |
+1072 | 72 | Fetih | Günaydın Parkı | park | 41.003941,29.078909 | osm:w1133984270 | nokta |
+1073 | 73 | Fetih | Yazgülü Parkı | park | 41.005381,29.074261 | osm:w922484988 | ad |
+1074 | 74 | İçerenköy | Fatih Sultan Mehmet Hastanesi Otoparkı | otopark | 40.971542,29.106876 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada burası şantiye.
+1075 | 75 | İçerenköy | Fındıklı Kavşak Adası | meydan | 40.968194,29.122583 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Yolların arasında bir kavşak adası.
+1076 | 76 | İçerenköy | Huzur Hoca Parkı | park | 40.967723,29.112999 | osm:w244382982 | ad |
+1077 | 77 | İçerenköy | İçerenköy Carrefour Otopark | otopark | 40.978875,29.099091 | osm:w549958630 | nokta |
+1078 | 78 | İçerenköy | Hasan Leyli Ortaokulu Bahçesi | okul | 40.975870,29.120229 | osm:w227924546 | ad |
+1079 | 79 | İçerenköy | Kanuni Sultan Süleyman İlkokulu Bahçesi | okul | 40.975267,29.108895 | osm:w1027469288 | ad |
+1080 | 80 | İçerenköy | Kurucular Sitesi Parkı | park | 40.976344,29.108017 | osm:w1027634722 | nokta |
+1081 | 81 | İçerenköy | Menekşe Parkı | park | 40.977152,29.117049 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki küçük parkın adı Meskenler Parkı.
+1082 | 82 | İçerenköy | Meskenler Parkı | park | 40.977676,29.117577 | osm:w232513022 | ad |
+1083 | 83 | İçerenköy | Muhtar Tacim Ayvadaş Parkı | park | 40.970621,29.115085 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki parkın adı İçerenköy Parkı.
+1084 | 84 | İçerenköy | Nuri Cıngıllıoğlu Lisesi Bahçesi ve Yanı | okul | 40.976294,29.115235 | osm:w1125247516 | ad |
+1085 | 85 | İçerenköy | Pirsultan Parkı | park | 40.968235,29.117382 | osm:w246599310 | ad |
+1086 | 86 | İçerenköy | Şehit Coşkun Hacıoğlu Parkı | park | 40.976600,29.118930 | osm:w227925425 | nokta |
+1087 | 87 | İçerenköy | Şeker Evler Bahar Parkı | park | 40.975304,29.110511 | osm:w1027469272 | ad |
+1088 | 88 | İçerenköy | Yahya Kemal Beyatlı Ortaokulu Bahçesi | okul | 40.971531,29.111180 | osm:w244382959 | ad |
+1089 | 89 | İnönü | Ekrem Bakırhan Parkı | park | 40.975146,29.128363 | osm:w1147304251 | nokta |
+1090 | 90 | İnönü | Sevgi Çiçeği Parkı | park | 40.975274,29.147375 | osm:w1377068804 | ad |
+1091 | 91 | İnönü | Şehit Öğretmen Mehmet Fidan Ortaokulu Bahçesi | okul | 40.975664,29.135273 | osm:w462408643 | ad |
+1092 | 92 | Kayışdağı | 80. Yıl Parkı | park | 40.981890,29.148530 | osm:w544747086 | ad |
+1093 | 93 | Kayışdağı | Cahit Zarifoğlu İmam Hatip Lisesi Bahçesi | okul | 40.985193,29.139375 | osm:w743777078 | ad |
+1094 | 94 | Kayışdağı | Celal Yardımcı İlkokulu Bahçesi | okul | 40.977357,29.150404 | osm:w179548410 | ad |
+1095 | 95 | Kayışdağı | Erenköy Gümrük Satış Ofisi Otoparkı | otopark | 40.986312,29.139547 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Duvarlı gümrük alanının içinde.
+1096 | 96 | Kayışdağı | Fenerbahçe Koleji Bahçesi | okul | 40.984070,29.149267 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada burası şantiye.
+1097 | 97 | Kayışdağı | Kayışdağı Arif Paşa Ortaokulu Bahçesi | okul | 40.979089,29.137969 | osm:w544213274 | ad |
+1098 | 98 | Kayışdağı | Yarbay Ali Tatar Parkı | park | 40.976954,29.155530 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki parkın adı Kayışdağı Parkı.
+1099 | 99 | Küçükbakkalköy | 3 Mayıs Park | park | 40.980547,29.111685 | osm:w179547665 | ad |
+1100 | 100 | Küçükbakkalköy | Begonya Parkı | park | 40.981464,29.126155 | osm:w1084191304 | nokta |
+1101 | 101 | Küçükbakkalköy | Beyaz Fırın Önü Parkı | park | 40.986804,29.109527 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1102 | 102 | Küçükbakkalköy | Erguvan Barış Parkı | park | 40.987542,29.119691 | osm:w462308262 | ad |
+1103 | 103 | Küçükbakkalköy | Erguvan Parkı | park | 40.981167,29.121539 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1104 | 104 | Küçükbakkalköy | Faik Somer Lisesi Bahçesi | okul | 40.983794,29.121909 | osm:w728125274 | ad |
+1105 | 105 | Küçükbakkalköy | Kemal Berkten Ortaokulu Bahçesi | okul | 40.980075,29.115443 | osm:w363165680 | ad |
+1106 | 106 | Küçükbakkalköy | Mimoza Parkı | park | 40.986482,29.119687 | osm:w866642945 | nokta |
+1107 | 107 | Küçükbakkalköy | Muhtarlık Parkı | park | 40.981652,29.114794 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta muhtarlık binasında.
+1108 | 108 | Küçükbakkalköy | Mustafa Kemal Anadolu Lisesi Bahçesi | okul | 40.983645,29.124313 | osm:w728125273 | ad |
+1109 | 109 | Küçükbakkalköy | Nazım Hikmet Parkı 1 | park | 40.983923,29.123268 | osm:w691957220 | ad |
+1110 | 110 | Küçükbakkalköy | Nazım Hikmet Parkı 2 | park | 40.984717,29.124078 | osm:w627452847 | ad |
+1111 | 111 | Küçükbakkalköy | Nergis Parkı | park | 40.985954,29.115701 | osm:w834861307 | ad |
+1112 | 112 | Küçükbakkalköy | Pazar Alanı (Sosyete Pazarı) | meydan | 40.984099,29.126448 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta kapalı pazar yerinde, içine girme.
+1113 | 113 | Küçükbakkalköy | Sarı Karanfil Sokak Yeşil Alan | park | 40.981062,29.109251 | osm:w543984628 | nokta |
+1114 | 114 | Mevlana | 30 Ağustos Parkı | park | 40.987397,29.153323 | osm:w555274225 | ad |
+1115 | 115 | Mevlana | Aksekilli Mehmet Uslu Camii Karşısı Boş Alan | meydan | 40.990112,29.152289 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir spor sahasında.
+1116 | 116 | Mevlana | İbrahim Müteferrika MTA Lisesi Bahçesi | okul | 40.990521,29.158685 | osm:w555274221 | ad |
+1117 | 117 | Mevlana | Mevlana MTA Lisesi Bahçesi | okul | 40.990227,29.153938 | osm:w238257880 | ad |
+1118 | 118 | Mevlana | Mevlana Metro Alanı Parkı | park | 40.992000,29.153667 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1119 | 119 | Mevlana | Piri Reis İlkokul Bahçesi | okul | 40.988245,29.158273 | osm:w555274224 | ad |
+1120 | 120 | Mevlana | Şehit Bnb. Ömer Aktuğ Parkı | park | 40.990774,29.156045 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1121 | 121 | Mevlana | Şehit Öğretmen Hüseyin Ağırman Parkı | park | 40.990499,29.157414 | osm:w475587620 | nokta |
+1122 | 122 | Mevlana | Zambak Parkı | park | 40.990611,29.150222 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1123 | 123 | Mimar Sinan | YEDPA Karşısı Boş Alan | meydan | 40.982004,29.163975 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Büyük bir boş arsa; aynı zamanda araç aktarma alanı.
+1124 | 124 | Mustafa Kemal | Deniz Gezmiş Parkı | park | 40.999817,29.094615 | osm:w317872663 | ad |
+1125 | 125 | Mustafa Kemal | Pir Sultan Abdal Parkı ve Cem Evi Bahçesi | park | 41.002972,29.096014 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde, yanında adsız bir park var.
+1126 | 126 | Örnek | Atatürk 2 Parkı | park | 40.998347,29.077045 | osm:w1146832156 | nokta |
+1127 | 127 | Örnek | Dr. Suphi Ezgi Sokak Parkı | park | 40.992854,29.078221 | osm:w1381733393 | nokta |
+1128 | 128 | Örnek | İhsan Kurşunoğlu Ortaokulu Bahçesi | okul | 40.998534,29.079444 | osm:w361214618 | ad |
+1129 | 129 | Örnek | Libadiye Spor Kulübü | spor | 40.998670,29.078648 | osm:w361214616 | ad |
+1130 | 130 | Örnek | Nilüfer Parkı | park | 41.000027,29.077624 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1131 | 131 | Örnek | Öğretmen Evleri Parkı | park | 40.997209,29.081771 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1132 | 132 | Örnek | Şehit Jandarma Er Fatih Çaybaşı Parkı | park | 40.992477,29.085670 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde; yanındaki parkın adı haritada Kutlubahçe Parkı.
+1133 | 133 | Örnek | Takva Camii Bahçesi | cami | 40.998441,29.078109 | osm:w1143857661 | nokta |
+1134 | 134 | Örnek | Yasemin Parkı | park | 40.998024,29.075485 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1135 | 135 | Yeni Çamlıca | Acarlar 1 | meydan | 40.991521,29.156541 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1136 | 136 | Yeni Çamlıca | Acarlar 2 | meydan | 40.992398,29.155818 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1137 | 137 | Yeni Çamlıca | Acarlar 3 | meydan | 40.993099,29.158854 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1138 | 138 | Yeni Çamlıca | Acarlar 4 | meydan | 40.992679,29.160005 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1139 | 139 | Yeni Çamlıca | Acarlar 5 | meydan | 40.991779,29.160790 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1140 | 140 | Yeni Çamlıca | Acarlar 6 | meydan | 40.991845,29.159708 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1141 | 141 | Yeni Çamlıca | Acarlar 7 | meydan | 40.991848,29.159004 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1142 | 142 | Yeni Çamlıca | Acarlar 8 | meydan | 40.992591,29.154629 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1143 | 143 | Yeni Çamlıca | Aybike Parkı | park | 40.991327,29.165819 | osm:w743408006 | ad |
+1144 | 144 | Yeni Çamlıca | Çağrıbey İlkokulu Bahçesi | okul | 40.993139,29.157385 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1145 | 145 | Yeni Çamlıca | Kardelen Parkı | park | 40.993718,29.164591 | osm:w555274211 | ad |
+1146 | 146 | Yeni Çamlıca | Şehit Haşim Usta İmam Hatip Ortaokulu Bahçesi | okul | 40.990817,29.159894 | osm:w555274219 | ad |
+1147 | 147 | Yenisahra | İpek Parkı | park | 40.992139,29.087806 | osm:w361220297 | nokta |
+1148 | 148 | Yenisahra | Yenisahra Öğretmen Nuriye Duriye Endürüst Ortaokulu Bahçesi | okul | 40.989198,29.086618 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada burası şantiye.
+1149 | 149 | Yenisahra | Yenisahra Spor Kulübü | spor | 40.992619,29.088658 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada buradaki sahanın adı Yenisahra Stadyumu.
+1150 | 150 | Yenişehir | 29 Ekim Parkı | park | 40.995611,29.132250 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir sitenin içinde.
+1151 | 151 | Yenişehir | Ali İhsan Hayırlıoğlu Ortaokulu ve Yunus Emre Özel Eğitim Uygulama Okulu Bahçeleri | okul | 40.993179,29.147365 | osm:w728125267 osm:w442181353 | ad |
+1152 | 152 | Yenişehir | Ataşehir Belediye Garajı Yanı Yeşil Alan | meydan | 40.991658,29.150364 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Haritada burası pazar yeri.
+1153 | 153 | Yenişehir | Pazar Yanı Sokak Parkı | park | 40.990528,29.146250 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor.
+1154 | 154 | Yenişehir | Yaren Parkı | park | 40.995250,29.136361 |  | yok | Sınırı bilinmiyor, belediyenin verdiği nokta gösteriliyor. Nokta bir binanın üstünde.
+1155 | - | Atatürk | Amfili Park | park | 40.990611,29.130917 | osm:w177434901 | ad | Belediyenin sayfasında var, PDF listesinde bu adla yok. Önceden gidip gör.

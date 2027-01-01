@@ -1,5 +1,5 @@
 // dist/index.html ve yanındaki bölge dosyalarını tek dosyada toplar: dist/kadikoy-tahliye.html
-// Bilgisayara ya da telefona kopyalanan bu dosya, internet olmadan bütün Kadıköy'ü açar.
+// Bilgisayara ya da telefona kopyalanan bu dosya, internet olmadan Kadıköy'ün ve Ataşehir'in tamamını açar.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -7,7 +7,7 @@ const dist = new URL('../dist/', import.meta.url), page = readFileSync(new URL('
 const code = /<script type="module"[^>]*>([\s\S]*?)<\/script>/.exec(page);
 if (!code) throw new Error('index.html içinde kod bulunamadı');
 const files = readdirSync(dist).filter((f) => /-[\w-]{8}\.(json|jpg)$/.test(f));
-if (files.length !== 12) throw new Error(`12 bölge dosyası beklenirken ${files.length} bulundu`);
+if (files.length !== 28) throw new Error(`28 bölge dosyası beklenirken ${files.length} bulundu`);
 const blocks = files.map((f) => {
   const bytes = readFileSync(new URL(f, dist));
   const text = f.endsWith('.json') ? deflateSync(bytes, { level: 9 }).toString('base64') : `data:image/jpeg;base64,${bytes.toString('base64')}`;
