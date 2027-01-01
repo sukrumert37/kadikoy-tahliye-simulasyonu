@@ -298,6 +298,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     }
     $('transport').hidden = $('trial').hidden = tab !== 'sim';
     stage.classList.toggle('trying', tab === 'sim');
+    document.body.classList.toggle('sim', tab === 'sim');
     tip.hidden = true;
     $('panel').scrollTop = 0;
     renderLayer();

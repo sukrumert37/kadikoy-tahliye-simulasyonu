@@ -45,6 +45,7 @@ jobs:
       - run: node tests/guvenlik.mjs
       - run: node tests/offline.mjs
       - run: node tests/browser.mjs
+      - run: node tests/dil.mjs
 
   yayin:
     needs: [sinama, tarayici]

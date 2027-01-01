@@ -562,7 +562,7 @@ export class PlanPanel {
       w.why = advice.why;
       if (plan && w.passed) {
         const now = this.map.areas[plan.area].name;
-        if (now !== w.passed) this.say(`Planda baktığın ${w.passed} doğrulanmadı ya da alçakta. Yerine ${now} gösteriliyor.`);
+        if (now !== w.passed) this.say(t('Planda baktığın {0} doğrulanmadı ya da alçakta. Yerine {1} gösteriliyor.', w.passed, now));
         w.passed = '';
       }
       if (w.why === 'far') w.street = toStreet(nearestStreet(this.map, this.graph, x, y, who, blocks));

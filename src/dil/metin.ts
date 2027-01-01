@@ -207,6 +207,7 @@ export const BOOK: Record<string, [string, string]> = {
   'Alandan uzaklaştın, yol yeniden gösteriliyor.': ['You have moved away from the area; the route is shown again.', 'ابتعدت عن المنطقة، ويُعرض الطريق من جديد.'],
   '{0}: yolu yalnızca köprü, tünel ya da alt geçitten geçiyor, bu yüzden gösterilmiyor. Şimdi {1} gösteriliyor.': ['{0}: it can only be reached by a bridge, tunnel or underpass, so it is not shown. Now showing {1}.', '{0}: لا يمكن الوصول إليها إلا عبر جسر أو نفق أو ممر سفلي، لذلك لا تُعرض. يُعرض الآن {1}.'],
   '{0}: açık yol kalmadı. Şimdi {1} gösteriliyor.': ['{0}: no open route left. Now showing {1}.', '{0}: لم يبقَ طريق مفتوح. يُعرض الآن {1}.'],
+  'Planda baktığın {0} doğrulanmadı ya da alçakta. Yerine {1} gösteriliyor.': ['{0}, which you viewed in your plan, is unverified or low-lying. Showing {1} instead.', '{0} التي اطّلعت عليها في خطتك لم يُتحقق منها أو تقع في مكان منخفض. تُعرض بدلًا منها {1}.'],
   'Alana çok yakınsın. Başka bir giriş ara ya da haritada başka bir tabelaya dokun.': ['You are very close to the area. Look for another entrance or tap another sign on the map.', 'أنت قريب جدًا من المنطقة. ابحث عن مدخل آخر أو المس لافتة أخرى على الخريطة.'],
   'Bulunduğun yerin haritası açılıyor.': ['Opening the map for where you are.', 'تُفتح خريطة المكان الذي أنت فيه.'],
   'Haritanın dışındasın.': ['You are outside the map.', 'أنت خارج الخريطة.'],

@@ -6,7 +6,7 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "tsc && vite build && node tools/tek-dosya.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/offline.mjs && node tests/guvenlik.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/offline.mjs && node tests/guvenlik.mjs && node tests/dil.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

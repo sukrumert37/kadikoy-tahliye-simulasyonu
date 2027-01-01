@@ -58,11 +58,11 @@ async function check(lang, [name, width, height]) {
   // Her alan tek tek seçilir: bütün uyarı ve açıklama cümleleri görünsün
   const count = await page.evaluate(() => window.__sim.map.areas.length);
   for (let i = 0; i < count; i++) {
-    await page.evaluate((k) => window.__sim.plan.pick(k), i);
+    await page.evaluate((k) => window.__sim.plan.pick(k), count - 1 - i);
     assert.deepEqual(await leftovers(page, lang), [], `alan ${i}`);
   }
   assert.deepEqual(await page.evaluate(() => Array.from(window.__dil)), []);
-  await page.evaluate(() => { const b = document.getElementById('back'); if (b && !b.hidden) b.click(); });
+  await page.evaluate(() => { const { map, plan } = window.__sim; plan.pick(map.areas.findIndex((a) => a.no === 95)); });
   await page.click('#t-guide'); await look('3-rehber');
   await page.click('#shake'); await look('4-sarsinti');
   await page.click('#ask .act'); await look('5-nerede');
@@ -73,6 +73,7 @@ async function check(lang, [name, width, height]) {
   await page.click('#go'); await page.click('#ask .act');
   await page.waitForFunction(() => window.__sim.plan.walking);
   await page.waitForTimeout(800);
+  assert.match(await page.textContent('#planNote'), lang === 'ar' ? /بدلًا منها/ : /instead/, 'bakılan alanın neden değiştiği yazmalı');
   await look('8-yuruyus');
   // Kaba konum, sonra varış
   await context.setGeolocation({ latitude: 40.9852, longitude: 29.0268, accuracy: 900 }); await page.waitForTimeout(400); await look('8-kaba');

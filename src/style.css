@@ -315,7 +315,10 @@ a { color: var(--green); }
 @media (max-width: 384px) {
   #state, #unofficial { display: inline; } /* sekmeler ilk ekranda kalsın; tam açıklama kaynak bölümünde */
   #unofficial span { display: none; }
-  #map { min-height: 290px; }
+  /* dil satırı kadar kısa; yürürken ve deneme sekmesinde o satır yoktur */
+  #map { height: calc(50vh - 40px); height: calc(50svh - 40px); min-height: 244px; }
+  .walking #map, .sim #map { height: 50vh; height: 50svh; min-height: 290px; }
+  .sim #langs { display: none; }
   #transport { display: grid; grid-template-columns: minmax(0, 1fr) auto; height: 98px; left: 12px; right: 68px; transform: none; } /* sağdaki düğmelerin yanında kalsın */
   #speeds { border-left: 0; border-top: 1px solid var(--rule); }
   #speeds button { flex: 1; }
