@@ -1,3 +1,4 @@
+import { t } from '../dil';
 import { memory } from './memory';
 import { whistle } from './whistle';
 
@@ -20,7 +21,7 @@ function checklist(host: HTMLElement, key: string, items: string[]): () => void 
       if (box.checked) done.add(item); else done.delete(item);
       memory.set(key, Array.from(done).filter(Boolean).join('|'));
     };
-    label.append(box, item);
+    label.append(box, t(item));
     li.append(label);
     host.append(li);
   }

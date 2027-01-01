@@ -1,3 +1,4 @@
+import { direct, language, t } from './dil';
 import { FlatView } from './render/flat';
 import { LOW_COLOR, type Look, type MapView } from './render/view';
 import { nearestEdge } from './sim/graph';
@@ -55,11 +56,13 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
 
   let view: MapView | null = null;
   let look: Look = memory.get('look') === 'uydu' ? 'uydu' : 'maket';
-  let tab: Tab = saved.tab ?? 'plan';
+  // "Dene ve öğren" yalnızca Türkçedir.
+  const tabs = language() === 'tr' ? TABS : TABS.slice(0, 2);
+  let tab: Tab = saved.tab && tabs.indexOf(saved.tab) >= 0 ? saved.tab : 'plan';
   const same = saved.region === shell.region.id;
   let debris: Debris[] = (same && saved.debris) || [];
   let closed = new Set<number>((same && saved.closed) || []);
-  let layer: Layer | null = saved.layer ?? null;
+  let layer: Layer | null = language() === 'tr' ? saved.layer ?? null : null;
   let playing = false, speed = 30, randomRound = saved.round ?? 0, touched = debris.length > 0, laggy = false, alive = true, leaving = false;
 
   // --- bölgeler arası geçiş ---
@@ -71,7 +74,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     void shell.travel(to, change).then((ok) => {
       if (!alive) return;
       leaving = false;
-      if (!ok) plan.say('Oranın haritası indirilemedi. İnternet gelince yeniden dene.');
+      if (!ok) plan.say(t('Oranın haritası indirilemedi. İnternet gelince yeniden dene.'));
       plan.update(false);
     });
   }
@@ -96,7 +99,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     forgotten: () => { quarter.value = ''; quiet.forget(); },
     inDistrict: (x, y) => map.district.some((p) => insidePolygon(p, x * 10, y * 10)),
     show: (home, way, focus) => {
-      labels.setHome(home && tab === 'plan' ? home : null, plan.walking ? 'Sen' : 'Evin');
+      labels.setHome(home && tab === 'plan' ? home : null, t(plan.walking ? 'Sen' : 'Evin'));
       view?.setRoute(tab === 'plan' && way ? way.pts : null);
       if (tab === 'plan' && way && focus) view?.show(way.pts.concat(map.areas[way.area].c.map((v) => v / 10)));
       // Yol yoksa çevresi görünür: söylenen sokağı bulabilsin.
@@ -113,7 +116,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       flat.setRoute(way.pts);
       const end = map.areas[way.area];
       flat.show(way.pts.concat(end.c.map((v) => v / 10)));
-      return flat.image([[way.pts[0], way.pts[1], 'Ev'], [end.c[0] / 10, end.c[1] / 10, end.name]]);
+      return flat.image([[way.pts[0], way.pts[1], t('Ev')], [end.c[0] / 10, end.c[1] / 10, end.name]]);
     },
   }, saved.plan);
   const labels = new Labels($('labels'), map, (i) => { if (tab === 'sim') toggleArea(i); else if (tab === 'plan') plan.pick(i); });
@@ -176,12 +179,13 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     const legend = $('legend');
     legend.hidden = !shown || tab === 'guide';
     legend.textContent = '';
+    direct(legend);
     if (shown) {
       if (LAYERS[shown].title) legend.append(Object.assign(document.createElement('b'), { textContent: LAYERS[shown].title }));
       for (const [color, text] of LAYERS[shown].steps) {
         const row = document.createElement('span'), key = document.createElement('i');
         key.style.background = color;
-        row.append(key, text);
+        row.append(key, language() === 'tr' ? text : t(text));
         legend.append(row);
       }
     }
@@ -279,7 +283,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
       : tab === 'plan' && plan.waiting ? 'Haritada bulunduğun yere dokun'
         : tab === 'plan' && !plan.home && !plan.walking ? 'Haritada evine dokun'
           : tab === 'sim' && !touched && !playing && !sim.time ? 'Bir yola dokun, oraya enkaz düşsün' : '';
-    hint.textContent = text;
+    hint.textContent = text && t(text);
     hint.hidden = !text || !view;
   }
   function setTab(next: Tab): void {
@@ -307,7 +311,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   $('tabs').onkeydown = (e) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0;
     if (!step) return;
-    setTab(TABS[(TABS.indexOf(tab) + step) % 3]);
+    setTab(tabs[(tabs.indexOf(tab) + (step === 1 ? 1 : tabs.length - 1)) % tabs.length]);
     $(`t-${tab}`).focus();
   };
 
@@ -339,11 +343,11 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
         if (!e.mouse || e.held || tab === 'guide' || (tab === 'plan' && !plan.tappable)) return;
         cancelAnimationFrame(hovering);
         hovering = requestAnimationFrame(() => {
-          const t = target(e);
-          canvas.style.cursor = t && (t.hit || t.old >= 0) ? 'pointer' : 'grab';
-          if (!t || (!t.hit && t.old < 0)) { tip.hidden = true; return; }
-          const road = t.hit && map.names[sim.graph.edges[t.hit.edge].name];
-          say(tab === 'plan' ? (plan.walking ? 'Buradayım' : 'Evim burada') : t.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
+          const at = target(e);
+          canvas.style.cursor = at && (at.hit || at.old >= 0) ? 'pointer' : 'grab';
+          if (!at || (!at.hit && at.old < 0)) { tip.hidden = true; return; }
+          const road = at.hit && map.names[sim.graph.edges[at.hit.edge].name];
+          say(tab === 'plan' ? t(plan.walking ? 'Buradayım' : 'Evim burada') : at.old >= 0 ? 'Enkazı kaldır' : road ? `${road}: enkaz bırak` : 'Buraya enkaz bırak', e);
         });
       },
       up: (e) => {
@@ -351,14 +355,14 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
         const p = press;
         press = null;
         if (!p || p.id !== e.id || tab === 'guide' || (tab === 'plan' && !plan.tappable) || Math.hypot(e.x - p.x, e.y - p.y) > (e.mouse ? 6 : 12)) return;
-        const t = target(e);
-        if (!t) return;
+        const at = target(e);
+        if (!at) return;
         if (tab === 'plan') {
-          if (t.hit) plan.tap(t.p[0], t.p[1]); else say('Burada yol yok. Bir sokağa dokun.', e);
+          if (at.hit) plan.tap(at.p[0], at.p[1]); else say(t('Burada yol yok. Bir sokağa dokun.'), e);
           return;
         }
-        if (t.old >= 0) debris.splice(t.old, 1);
-        else if (t.hit) debris.push({ x: t.hit.x, y: t.hit.y, r: DEBRIS_RADIUS });
+        if (at.old >= 0) debris.splice(at.old, 1);
+        else if (at.hit) debris.push({ x: at.hit.x, y: at.hit.y, r: DEBRIS_RADIUS });
         else { say('Burada yol yok. Bir yola dokun.', e); return; }
         applyScenario();
       },
@@ -380,7 +384,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     if (l === 'uydu' && !picture) {
       const img = picture = new Image();
       img.onload = () => { ready = true; if (alive) setLook(look); };
-      img.onerror = () => { picture = null; if (alive && look === 'uydu') { setLook('maket'); hint.hidden = false; hint.textContent = 'Uydu resmi indirilemedi. İnternet gelince yeniden dene.'; } };
+      img.onerror = () => { picture = null; if (alive && look === 'uydu') { setLook('maket'); hint.hidden = false; hint.textContent = t('Uydu resmi indirilemedi. İnternet gelince yeniden dene.'); } };
       img.src = photo;
     }
     memory.set('look', l);
@@ -418,15 +422,16 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     try { view = next ?? new FlatView(map, sim.graph); } catch (err) {
       console.warn('Harita çizilemedi', err);
       view = null;
-      plan.say('Bu cihazda harita çizilemedi. Yol yazıyla gösterilir; “Ne yapmalı” bölümü ve 112 düğmesi çalışır.');
+      plan.say(t('Bu cihazda harita çizilemedi. Yol yazıyla gösterilir; “Ne yapmalı” bölümü ve 112 düğmesi çalışır.'));
       return;
     }
     laggy = false;
     holder.append(view.canvas);
     listen(view.canvas);
     const is3D = !!next;
-    $('flat').textContent = is3D ? '2B' : '3B';
-    $('flat').setAttribute('aria-label', is3D ? '2B haritaya geç' : '3B haritaya geç');
+    $('flat').textContent = t(is3D ? '2B' : '3B');
+    flatNow = !is3D;
+    $('flat').setAttribute('aria-label', t(is3D ? '2B haritaya geç' : '3B haritaya geç'));
     $('flat').hidden = !is3D && !canDo3D();
     $('turn').hidden = !is3D;
     resize();
@@ -442,10 +447,11 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
     const drawn = view;
     void document.fonts?.ready.then(() => { if (view === drawn) setLook(look); });
   }
+  let flatNow = false;
   $('maket').onclick = () => setLook('maket');
   $('uydu').onclick = () => setLook('uydu');
   $('flat').onclick = () => {
-    const flat = $('flat').textContent === '2B';
+    const flat = !flatNow;
     memory.set('2b', flat ? '1' : '');
     void mount(flat);
   };
@@ -471,7 +477,7 @@ export function start(map: MapData, photo: string, saved: Saved, shell: Shell): 
   void mount(memory.get('2b') === '1' || !canDo3D()).then(() => {
     if (!alive) return;
     $('loading').hidden = true;
-    if (saved.note) { hint.textContent = saved.note; hint.hidden = false; }
+    if (saved.note) { hint.textContent = t(saved.note); hint.hidden = false; }
   });
 
   let last = performance.now(), panelAt = 0;

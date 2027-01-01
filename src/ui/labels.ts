@@ -1,3 +1,4 @@
+import { t } from '../dil';
 import type { MapView } from '../render/view';
 import { doubtful } from '../sim/plan';
 import type { MapData } from '../sim/types';
@@ -37,7 +38,7 @@ export class Labels {
     });
     const el = document.createElement('span');
     el.className = 'place known mine';
-    el.textContent = 'Evin';
+    el.textContent = t('Evin');
     el.style.visibility = 'hidden';
     host.append(el);
     this.home = { el, x: NaN, y: 0, up: 8, w: 0, h: 0 };
@@ -51,13 +52,13 @@ export class Labels {
       s.el.classList.toggle('off', off);
       if (s.el.classList.contains('chosen') !== (i === chosen)) { s.el.classList.toggle('chosen', i === chosen); s.w = 0; }
       const name = this.map.areas[i].name;
-      const spoken = !counts ? `${name}: yolu göster${doubtful(this.map.areas[i]) ? ', yeri ya da durumu doğrulanmadı' : ''}` : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`;
+      const spoken = !counts ? t(doubtful(this.map.areas[i]) ? '{0}: yolu göster, yeri ya da durumu doğrulanmadı' : '{0}: yolu göster', name) : off ? `${name}: kapalı, açmak için seç` : `${name}: ${counts[i]} kişi vardı, kapatmak için seç`;
       if (this.spoken[i] !== spoken) s.el.setAttribute('aria-label', this.spoken[i] = spoken);
     });
   }
 
   /** Evin ya da yürüyen kişinin işareti */
-  setHome(at: [number, number] | null, text = 'Evin'): void {
+  setHome(at: [number, number] | null, text = t('Evin')): void {
     [this.home.x, this.home.y] = at ?? [NaN, 0];
     if (this.home.el.textContent !== text) { this.home.el.textContent = text; this.home.w = 0; }
   }

@@ -13,8 +13,10 @@
     <a id="call" href="tel:112">112’yi ara</a>
     <button id="go">Sarsıntı durdu, alana götür</button>
   </div>
-  <p id="state" role="status">Canlı hasar bilgisi yok.</p>
+  <p id="state" role="status" data-tr>Canlı hasar bilgisi yok.</p>
   <p id="unofficial">Resmî uygulama değildir.<span> Belediye, Kaymakamlık ya da AFAD ile bağlantısı yoktur.</span></p>
+  <p id="draft">Çeviri taslaktır, uzman onayından geçmedi. Yer adları Türkçedir.</p>
+  <div id="langs" role="group" aria-label="Dil / Language / اللغة" data-tr></div>
 </section>
 <div id="ask" role="dialog" aria-modal="true" aria-labelledby="askHead" hidden></div>
 <main id="map" aria-label="Kadıköy haritası">
@@ -23,7 +25,7 @@
   <p id="tip" hidden></p>
   <p id="loading"><span>Harita kuruluyor</span></p>
   <p id="hint" hidden></p>
-  <p id="trial" hidden>Deneme: gerçek durum değil</p>
+  <p id="trial" hidden data-tr>Deneme: gerçek durum değil</p>
   <div id="looks" role="group" aria-label="Harita görünümü">
     <button id="maket">Maket</button><button id="uydu">Uydu</button>
   </div>
@@ -35,7 +37,7 @@
     <button id="home" aria-label="Bütün haritayı göster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="flat">2B</button>
   </div>
-  <div id="transport" role="group" aria-label="Zaman">
+  <div id="transport" role="group" aria-label="Zaman" data-tr>
     <button id="play">Denemeyi başlat</button>
     <output id="clock" aria-label="Geçen süre">00:00</output>
     <div id="speeds" role="group" aria-label="Hız"></div>
@@ -48,11 +50,11 @@
     <div id="tabs" role="tablist" aria-label="Bölümler">
       <button role="tab" id="t-plan" aria-controls="p-plan">Evimin planı</button>
       <button role="tab" id="t-guide" aria-controls="p-guide">Ne yapmalı</button>
-      <button role="tab" id="t-sim" aria-controls="p-sim">Dene ve öğren</button>
+      <button role="tab" id="t-sim" aria-controls="p-sim" data-tr>Dene ve öğren</button>
     </div>
   </div>
 
-  <div id="p-sim" role="tabpanel" aria-labelledby="t-sim" hidden>
+  <div id="p-sim" role="tabpanel" aria-labelledby="t-sim" hidden data-tr>
     <header>
       <p id="result" class="big"></p>
       <div id="crowd"></div>
@@ -213,6 +215,7 @@
         <li><a href="https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf" target="_blank" rel="noopener">Kadıköy Belediyesi: toplanma alanları listesi (24.04.2025)</a></li>
         <li><a href="https://depremzemin.ibb.istanbul/tr/ilce-tsunami-bilgi-kitapciklari" target="_blank" rel="noopener">İBB: ilçe tsunami kitapçıkları ve tahliye haritaları</a></li>
       </ul>
+      <p id="credits" class="small">Harita verisi © OpenStreetMap katkıcıları. Alan ve park sınırları: Kadıköy Belediyesi Açık Veri (CC BY), uyarlandı. Uydu ve yükseklik: Copernicus.</p>
     </section>
   </div>
 </aside>

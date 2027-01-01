@@ -1,3 +1,5 @@
+import { t } from '../dil';
+
 const WHISTLE = { seconds: 60, every: 5, blasts: 3, hz: 3000 };
 
 /**
@@ -6,8 +8,8 @@ const WHISTLE = { seconds: 60, every: 5, blasts: 3, hz: 3000 };
  */
 export function whistle(button: HTMLElement, note: HTMLElement | null = null): () => void {
   let ctx: AudioContext | null = null, timer = 0;
-  const label = (on: boolean) => { button.textContent = on ? 'Düdüğü durdur' : 'Düdük sesi çal'; button.setAttribute('aria-pressed', String(on)); };
-  const say = (text: string) => { if (note) note.textContent = text; };
+  const label = (on: boolean) => { button.textContent = t(on ? 'Düdüğü durdur' : 'Düdük sesi çal'); button.setAttribute('aria-pressed', String(on)); };
+  const say = (text: string) => { if (note) note.textContent = text && t(text); };
   const stop = () => { clearTimeout(timer); void ctx?.close(); ctx = null; label(false); };
   const failed = () => { stop(); say('Ses başlamadı. Yeniden dokun; olmazsa boruya ya da duvara vur.'); };
   label(false);
@@ -23,10 +25,10 @@ export function whistle(button: HTMLElement, note: HTMLElement | null = null): (
       tone.type = 'square';
       tone.frequency.value = WHISTLE.hz; // kulağın en duyarlı olduğu aralık
       loud.gain.setValueAtTime(0, 0);
-      for (let t = 0; t < WHISTLE.seconds; t += WHISTLE.every) {
+      for (let at = 0; at < WHISTLE.seconds; at += WHISTLE.every) {
         for (let k = 0; k < WHISTLE.blasts; k++) {
-          loud.gain.setValueAtTime(1, t0 + t + k * 0.75);
-          loud.gain.setValueAtTime(0, t0 + t + k * 0.75 + 0.5);
+          loud.gain.setValueAtTime(1, t0 + at + k * 0.75);
+          loud.gain.setValueAtTime(0, t0 + at + k * 0.75 + 0.5);
         }
       }
       tone.connect(loud);

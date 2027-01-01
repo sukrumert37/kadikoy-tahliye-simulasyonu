@@ -1,5 +1,6 @@
 import './style.css';
 import { start, type Running, type Saved } from './app';
+import { choose, direct, language, LANGS, missing, translate, type Lang } from './dil';
 import { files, loadRegion, QUARTERS, REGIONS } from './regions';
 import { bestRegion, type Region } from './sim/region';
 import { memory } from './ui/memory';
@@ -9,11 +10,17 @@ const $ = (id: string) => document.getElementById(id)!;
 /** Sayfanın hiç dokunulmamış hâli: bölge değişince arayüz bundan yeniden kurulur. */
 const blank = ['map', 'panel'].map((id) => $(id).cloneNode(true) as HTMLElement);
 
+/** Hazır yazıları seçili dile çevirir; Türkçede sayfaya dokunulmaz. */
+const local = (el: HTMLElement) => { translate(el); if (el.id !== 'map') direct(el); return el; };
+if (language() !== 'tr') { document.documentElement.lang = language(); for (const id of ['now', 'map', 'panel']) local($(id)); direct($('ask')); }
+
 // Önce acil durum düğmeleri: harita kurulmadan da, hiç kurulmasa da çalışırlar.
 let wanted = false;
 const now = emergency(() => { if (running) running.setOff(); else wanted = true; });
 
-let open: Region = REGIONS[0], running: Running | null = null, turn = 0;
+let open: Region = REGIONS[0], heading = open, running: Running | null = null, turn = 0;
+/** Açık bölgenin verisi: dil değişince internet gerekmeden yeniden kurulabilsin. */
+let data: Awaited<ReturnType<typeof loadRegion>> | null = null;
 /** İndirilemeyen bölge ve denendiği an: her konumda yeniden denenmesin. */
 let failed: { id: string; at: number } | null = null;
 const RETRY = 20000; // ms
@@ -23,17 +30,19 @@ const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeo
 async function travel(to: Region, change: Saved): Promise<boolean> {
   if (failed && failed.id === to.id && Date.now() - failed.at < RETRY) return false;
   const mine = ++turn;
+  heading = to;
   $('loading').hidden = false;
   try {
-    const [{ map, photo }] = await Promise.all([loadRegion(to.id), painted()]);
+    const [got] = await Promise.all([data && to === open ? data : loadRegion(to.id), painted()]), { map, photo } = got;
     if (mine !== turn) return true; // bu arada başka bölge istendi
     const saved = Object.assign(running ? running.saved() : {}, change);
     if (running) {
       running.stop();
-      for (const el of blank) $(el.id).replaceWith(el.cloneNode(true));
+      for (const el of blank) { const fresh = el.cloneNode(true) as HTMLElement; $(el.id).replaceWith(language() === 'tr' ? fresh : local(fresh)); }
       await painted();
     }
     open = to;
+    data = got;
     failed = null;
     running = start(map, photo, saved, { region: to, regions: REGIONS, quarters: QUARTERS, travel });
     now.dates(map.meta.date.split('-').reverse().join('.'), map.meta.official);
@@ -53,6 +62,26 @@ function first(): Region {
   const quarter = QUARTERS.find((q) => q[0] === name);
   return (lat && lon && bestRegion(REGIONS, lat, lon)) || (quarter && bestRegion(REGIONS, quarter[1], quarter[2])) || REGIONS[0];
 }
+
+function speak(next: Lang): void {
+  if (next === language()) return;
+  choose(next);
+  local($('now'));
+  direct($('ask'));
+  now.redraw();
+  langs();
+  if (running) void travel(heading, {}).then((ok) => ok || travel(open, {})); else for (const id of ['map', 'panel']) local($(id)); // harita daha kurulmadıysa yazılar yerinde çevrilir
+}
+function langs(): void {
+  $('langs').textContent = '';
+  for (const [id, name] of LANGS) {
+    const b = Object.assign(document.createElement('button'), { textContent: name, lang: id, onclick: () => speak(id) });
+    b.setAttribute('aria-pressed', String(id === language()));
+    $('langs').append(b);
+  }
+}
+langs();
+if (navigator.webdriver) Object.assign(window, { __dil: missing });
 
 interface Kept extends Saved { region?: string }
 async function boot(kept: Kept): Promise<void> {
