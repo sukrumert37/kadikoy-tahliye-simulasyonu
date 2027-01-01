@@ -58,6 +58,13 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
 - [ ] Eski Salı Pazarı'nın (DMO) kesin yeri. İpucu: E-5 ile Kurbağalıdere arasındaki Medeniyet Üniversitesi arsası.
 - [ ] Eski (Papyon) kurban pazarı alanı 28.12.2026'da elemeyle yerleştirildi (belediyenin 2019 toplantı notu da aynı yeri anlatıyor), "?" ile görünür ve önerilmez. Yerinde bakılmalı.
 
+## 01.01.2027: acil düğmesi ve önceden bakılan alan
+
+- Bulunan hata: planda yeri doğrulanmamış (“?”) ya da alçaktaki bir tabelaya bakmış kişi sonra acil düğmeye basarsa oraya yönlendiriliyordu. Artık
+  güvenle önerilebilen alana götürür ve bunu yazar. Ailece seçilen, doğrulanmış ve alçakta olmayan alan korunur; yürürken tabelaya bilerek dokunan kişi yine oraya gidebilir.
+- `docs/afis/`: karekodlu A4 afiş. Gerçek telefon sınaması ve binanın ya da okulun izni olmadan asılmamalı.
+- İngilizce ve Arapça taslak `dil-taslagi` dalında. Akıcı konuşan biri bütün cümleleri onaylamadan ana dala alınmaz.
+
 ## İnsan gerektirenler
 
 - Gerçek telefonda GPS, iPhone, mesaj uygulaması, düdüğün sesi, pil.

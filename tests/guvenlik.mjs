@@ -220,6 +220,42 @@ const CASES = {
     }
   },
 
+  async 'planda bakılan “?” ya da alçaktaki alana acil düğmesi götürmez; güvenilir seçim korunur'() {
+    const { page, context, errors } = await open();
+    await ready(page);
+    await context.setGeolocation({ ...(await place(page, MODA, 260, 150)), accuracy: 12 });
+    await page.click('#locate');
+    await page.waitForFunction(() => window.__sim.plan.home);
+    // Evden yolu bulunan ilk "?" alanı, ilk alçaktaki alan ve ikisi de olmayan, önerilenden başka bir alan
+    const picks = await page.evaluate(() => {
+      const { plan, map } = window.__sim, auto = plan.chosen, got = {};
+      map.areas.forEach((a, i) => {
+        const kind = a.guess || a.note || a.kind === 'otopark' ? 'soru' : a.low || a.coastal ? 'alcak' : 'iyi';
+        if (got[kind] !== undefined || i === auto) return;
+        plan.pick(i);
+        if (plan.chosen === i) got[kind] = i;
+      });
+      return got;
+    });
+    assert.deepEqual(Object.keys(picks).sort(), ['alcak', 'iyi', 'soru']);
+    for (const [kind, i] of Object.entries(picks)) {
+      await page.evaluate((k) => window.__sim.plan.pick(k), i);
+      await outside(page);
+      await says(page, 'planResult', /kaldı/);
+      const at = await page.evaluate(() => window.__sim.plan.walk.target);
+      if (kind === 'iyi') assert.equal(at, i, 'ailece seçilen güvenilir alan değişmemeli');
+      else {
+        assert.notEqual(at, i, `${kind}: kendiliğinden oraya götürmemeli`);
+        assert.ok(await page.evaluate((k) => { const a = window.__sim.map.areas[k]; return !a.guess && !a.note && a.kind !== 'otopark' && !a.low && !a.coastal; }, at));
+        assert.match(await text(page, 'planNote'), /Yerine .+ gösteriliyor/, 'neden değiştiği yazmalı');
+        await page.evaluate((k) => window.__sim.plan.pick(k), i); // yürürken bilerek dokunursa gidebilir
+        assert.equal(await page.evaluate(() => window.__sim.plan.walk.target), i);
+      }
+      await page.click('#walkEnd');
+    }
+    assert.deepEqual(errors, []);
+  },
+
   async 'ekran yalnızca istenirse ve yürürken açık tutulur; izin yoksa söylenir'() {
     const lock = () => { window.locks = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { if (window.noLock) throw new Error('izin yok'); window.locks++; return { released: false, async release() { if (!this.released) { this.released = true; window.locks--; } } }; } } }); };
     const { page, context } = await open({ init: lock });

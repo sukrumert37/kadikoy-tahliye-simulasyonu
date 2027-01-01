@@ -33,7 +33,7 @@ npm run dev
 |---|---|
 | `npm run build` | Web sitesi: `dist/index.html` ve bölge dosyaları. Ayrıca her şeyi içinde olan tek dosya: `dist/kadikoy-tahliye.html` |
 | `npm test` | Simülasyon, rota, öneri ve harita verisi testleri |
-| `npm run test:browser` | Dört ekran boyu, ağ kapalı ve 17 güvenlik senaryosu. Önce derle; Playwright kurulu olmalı |
+| `npm run test:browser` | Dört ekran boyu, ağ kapalı ve 19 güvenlik senaryosu. Önce derle; Playwright kurulu olmalı |
 
 ## İnternetsiz kullanım
 
@@ -49,7 +49,7 @@ ancak kişi kutuyu işaretlerse eklenir.
 
 Alanlar, Kadıköy Belediyesinin afet sitesindeki
 [24.04.2025 tarihli listedendir](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf).
-27.12.2026'da bulunabilen en yeni resmî liste buydu. **Bugün de geçerli olduğu doğrulanmadı;** AFAD'ın güncel kaydı herkese
+01.01.2027'de bulunabilen en yeni resmî liste buydu. **Bugün de geçerli olduğu doğrulanmadı;** AFAD'ın güncel kaydı herkese
 açık bir veri olarak bulunamadı. Tarih dosyanın hazırlandığı gündür, belgenin içinde tarih yazmıyor.
 [Kaymakamlığın sitesindeki liste](https://www.kadikoy.gov.tr/afad-toplanma-alanlari) daha eski (18.10.2021) ve biraz farklıdır:
 Eski Bostancı pazar yeri ile Şehit Orhun Göytan İlkokulu yalnızca onda, Raket Tenis Kulübü ile İhsan Sungu İlkokulu yalnızca

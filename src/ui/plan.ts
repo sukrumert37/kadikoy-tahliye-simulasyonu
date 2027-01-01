@@ -71,6 +71,8 @@ interface Walk {
   /** Daha uygun bir bölgeye geçiliyor; `early`: ilk konumda, yani alan orada yeniden seçilmeli */
   moving: boolean;
   early: boolean;
+  /** Planda bakılan ama yeri doğrulanmadığı ya da alçakta olduğu için götürülmeyen alan; bir kez söylenir */
+  passed: string;
   /** Son konum denemesi sorunluydu: izin yok, sinyal yok ya da çok kaba */
   trouble: '' | 'denied' | 'lost' | 'vague';
 }
@@ -392,7 +394,7 @@ export class PlanPanel {
     $('message').hidden = true;
     const w: Walk = {
       watch: 0, clock: 0, guard: 0, at: null, plan: null, why: '', street: '', framed: null, arrived: false, within: 0, outside: false, fix: null, seen: 0, hand: false,
-      moving: false, early: false, trouble: '',
+      moving: false, early: false, passed: '', trouble: '',
       target: kept ? this.map.areas.findIndex((a) => a.no === kept.target) : this.chosen,
       closures: kept ? kept.closures.map(([a, b, dir]) => this.closure(a, b, dir)) : [],
     };
@@ -523,9 +525,13 @@ export class PlanPanel {
     return Math.min(...this.map.areas[area].polys.map((p) => distanceTo(p, x * 10, y * 10))) / 10;
   }
 
-  /** Plandaki alan ancak evden çıkana uyar; uzaktaysa bulunduğu yere göre yeniden seçilir. Elle seçilen alana dokunulmaz. */
+  /** Plandaki alan ancak evden çıkana uyar; uzaktaysa bulunduğu yere göre yeniden seçilir.
+   * Elle seçilen alana dokunulmaz; ama yeri doğrulanmamış ya da alçaktaki alana, yalnızca önceden bakıldı diye götürülmez. */
   private firstTarget(w: Walk): void {
-    if (this.picked >= 0 || !w.at) return;
+    if (!w.at) return;
+    const seen = this.picked >= 0 ? this.map.areas[this.picked] : null;
+    if (seen && (doubtful(seen) || unsafe(seen))) { w.target = -1; w.passed = seen.name; }
+    if (seen) return;
     if (!this.home || Math.hypot(w.at[0] - this.home[0], w.at[1] - this.home[1]) > AWAY) w.target = -1;
   }
 
@@ -552,6 +558,11 @@ export class PlanPanel {
       const advice = advise(this.map, this.graph, x, y, who, blocks, anywhere);
       plan = advice.best;
       w.why = advice.why;
+      if (plan && w.passed) {
+        const now = this.map.areas[plan.area].name;
+        if (now !== w.passed) this.say(`Planda baktığın ${w.passed} doğrulanmadı ya da alçakta. Yerine ${now} gösteriliyor.`);
+        w.passed = '';
+      }
       if (w.why === 'far') w.street = toStreet(nearestStreet(this.map, this.graph, x, y, who, blocks));
       if (plan && w.target >= 0) {
         const bridge = planRoute(this.map, this.graph, x, y, who, blocks, { open: (a) => a === w.target });
