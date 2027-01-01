@@ -54,6 +54,30 @@ describe('bölgeler', () => {
     for (const [name, lat, lon] of quarters) expect(quarterAt(quarters, lat, lon)![0]).toBe(name);
   });
 
+  it('yanında yol olmayan alanın girişi, az ötede sokak varken arkadaki servis yoluna bağlanmaz', () => {
+    const SERVICE = 4, wrong: string[] = [];
+    for (const m of maps) {
+      const street = new Set<number>();
+      for (const e of m.edges) if (e[2] !== SERVICE) { street.add(e[0]); street.add(e[1]); }
+      const gap = (k: number, poly: number[]) => { // düğümün alan kenarına uzaklığı (m)
+        let d = Infinity;
+        for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
+          const ax = poly[j], ay = poly[j + 1], bx = poly[i] - ax, by = poly[i + 1] - ay, px = m.nodes[2 * k] - ax, py = m.nodes[2 * k + 1] - ay;
+          const t = Math.max(0, Math.min(1, (px * bx + py * by) / (bx * bx + by * by || 1)));
+          d = Math.min(d, Math.hypot(px - t * bx, py - t * by) / 10);
+        }
+        return d;
+      };
+      for (const a of m.areas) {
+        if (a.src.length !== 1 || street.has(a.src[0])) continue;
+        const far = (k: number) => Math.min(...a.polys.map((p) => gap(k, p))), own = far(a.src[0]);
+        if (own <= 13) continue; // servis yolu alanın dibinden geçiyor
+        if ([...street].some((k) => far(k) < own + 55)) wrong.push(`${m.meta.region} ${a.name}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('yeri bilinen her resmî alan en az bir bölgede vardır', () => {
     const shown = new Set(maps.flatMap((m) => m.areas.map((a) => a.no)));
     expect(official.alanlar.filter((a) => !shown.has(a.no)).map((a) => a.ad)).toEqual([]);

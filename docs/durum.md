@@ -1,6 +1,6 @@
 # Durum
 
-Son güncelleme: 27.12.2026. Her adımdan sonra yenilenir.
+Son güncelleme: 01.01.2027. Her adımdan sonra yenilenir.
 
 ## Bitti
 
@@ -41,6 +41,12 @@ rakamlarla aynı. İBB sitesi bağlantıyı kestiği için raporun aslı açıla
   sokaklara 50 m'den uzak; çoğu kapısı özel sitelerin içinde ya da çevresinde çizili yol yok. Ayrıca denenen 6.300 başlangıcın 22'sinde (%0,35) yol
   yalnızca köprüden, tünelden geçiyor ya da hiç yok. Yol uydurulmuyor; sokağa uzak yerde en yakın sokağın adı, uzaklığı ve yönü yazılıyor, harita
   çevreye yaklaşıyor.
+
+- 01.01.2027: harita OpenStreetMap'in o günkü hâline yenilendi. Yedi bölgede alanların sayısı, yeri, rakımı aynı; alçak bölge yalnızca Göztepe'de 0,4 hektar
+  değişti. Eski ve yeni haritada aynı 4.361 evden yol istendi: yolunu kaybeden ev yok, önerilen alanı değişen 1 ev var (daha yakını bulundu).
+  Bu karşılaştırmada bir hata çıktı ve düzeltildi: yanından yol geçmeyen Öğretmenler Parkı'nın girişi, arkadaki yeni çizilmiş servis yoluna
+  kayıyordu. Artık az ötede sokak varsa giriş sokağa bağlanır; sınaması eklendi.
+- 01.01.2027: belediyenin sitesindeki liste yeniden indirildi, 24.04.2025 dosyasıyla bayt bayt aynı. Kaymakamlık hâlâ 2021 listesine bağlantı veriyor.
 
 ## Sırada
 

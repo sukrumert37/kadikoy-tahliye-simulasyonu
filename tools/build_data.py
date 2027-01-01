@@ -294,6 +294,7 @@ def main(region, src, photo, dem, roads_map, out, sharp):
     official = json.loads((pathlib.Path(__file__).parent / "resmi_alanlar.json").read_text())
     works = [g for nd, t in ways.values() if t.get("landuse") == "construction" and (g := poly(nd))]
     npos = {k: Point(P[i]) for i, k in ids.items()}
+    streets = {k for e in edges if e[2] != CLASSES["service"][0] for k in e[:2]}
     aout, away, placed = [], [], []
     for a in official["alanlar"]:
         g = unary_union([Polygon([xy(p) for p in rings[0]], [[xy(p) for p in r] for r in rings[1:]]).buffer(0) for rings in a["sinir"]])
@@ -305,7 +306,13 @@ def main(region, src, photo, dem, roads_map, out, sharp):
             if g.distance(frame) < 1500 and a["dayanak"] == "ad" and "uyari" not in a: away.append([a["ad"], *dm([g.centroid.coords[0]])])
             continue
         near = part.buffer(12)
-        src_nodes = [k for k, p in npos.items() if near.contains(p)] or [min(npos, key=lambda k: npos[k].distance(part))]
+        src_nodes = [k for k, p in npos.items() if near.contains(p)]
+        if not src_nodes:
+            # Yanında yol yok. En yakın yol arkadaki bir servis yolu olabilir (hastane, site içi); ondan alana girilemeyebilir.
+            # Az ötede sokak varsa giriş oraya bağlanır.
+            way = lambda ks: min(ks, key=lambda k: npos[k].distance(part))
+            closest, street = way(npos), way(streets)
+            src_nodes = [street if npos[street].distance(part) < npos[closest].distance(part) + 60 else closest]
         c = max(getattr(part, "geoms", [part]), key=lambda q: q.area).representative_point()
         built = unary_union([shapes[j] for j in tree.query(part)]).intersection(part).area
         aout.append({"name": a["ad"], "no": a["no"], "kind": a["tur"], "m2": round(g.area - built),

@@ -122,7 +122,7 @@ Dört kat yavaşlatılmış işlemcide 3B görünüm yaklaşık 3,3 saniyede, 2B
 
 | Veri | Kaynak | Kullanım |
 |---|---|---|
-| Yollar, binalar, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 25.12.2026 | Harita ve yürüme ağı |
+| Yollar, binalar, ağaç, su, park | [OpenStreetMap](https://www.openstreetmap.org/copyright), 01.01.2027 | Harita ve yürüme ağı |
 | Toplanma alanları | [Kadıköy Belediyesi](https://afet.kadikoy.bel.tr/Uploads/afet.kadikoy.bel.tr/202504241313281.pdf), 24.04.2025 | `tools/resmi_alanlar.json` |
 | Alanların yeri ve sınırı, parklar | [Kadıköy Belediyesi Açık Veri](https://acikveri.kadikoy.bel.tr), CC BY 3.0 ve 4.0 | `tools/official_areas.py` |
 | Uydu görüntüsü | Copernicus Sentinel-2, Haziran-Eylül 2026 | Uydu görünümü, çatı renkleri |
